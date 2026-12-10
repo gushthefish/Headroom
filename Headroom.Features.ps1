@@ -271,7 +271,34 @@ function Update-GameView {
             elseif ($ui.SortSize.IsChecked) { $list | Sort-Object Bytes -Descending }
             elseif ($ui.SortName.IsChecked) { $list | Sort-Object Title }
             else { $list | Sort-Object @{ Expression = { if ($_.Flag) { 0 } else { 1 } } }, @{ Expression = { if ($_.Data) { $_.Data } else { $never } } } }
-    $gameCol.Clear(); foreach ($it in $list) { $gameCol.Add($it) }
+    # group the games by the disk they are installed on (drive letter order, "Other" last)
+    $byDisk = @{}
+    foreach ($it in $list) {
+        $root = ''
+        if ($it.Path -match '^([A-Za-z]):') { $root = $Matches[1].ToUpper() + ':' }
+        if (-not $byDisk.ContainsKey($root)) { $byDisk[$root] = New-Object System.Collections.ArrayList }
+        [void]$byDisk[$root].Add($it)
+    }
+    $gameCol.Clear()
+    foreach ($root in @($byDisk.Keys | Sort-Object { if ($_) { $_ } else { '~' } })) {
+        $games = $byDisk[$root].ToArray()
+        $sum = 0L; foreach ($it in $games) { if ($it.Bytes -gt 0) { $sum += $it.Bytes } }
+        $word = if ($games.Count -eq 1) { '1 game' } else { "$($games.Count) games" }
+        $head = New-Item2 @{ Title = 'Other'; Sub = "$word  -  $(Format-Bytes $sum)"; Number = 0; Brush = $C.GaugeOk; Flag = $false }
+        if ($root) {
+            $head.Title = $root
+            $dInfo = $null; try { $dInfo = New-Object IO.DriveInfo ($root + '\'); if (-not $dInfo.IsReady) { $dInfo = $null } } catch { $dInfo = $null }
+            if ($dInfo -and $dInfo.TotalSize -gt 0) {
+                if ($dInfo.VolumeLabel) { $head.Title = "$root $($dInfo.VolumeLabel)" }
+                $used = 1 - $dInfo.AvailableFreeSpace / $dInfo.TotalSize
+                $head.Sub = "$(Format-Bytes $dInfo.AvailableFreeSpace) free of $(Format-Bytes $dInfo.TotalSize)  -  $($head.Sub)"
+                $head.Number = [math]::Round(160 * $used); $head.Flag = $true
+                $head.Brush = if ($used -gt 0.9) { $C.GaugeHigh } elseif ($used -gt 0.8) { $C.GaugeMid } else { $C.GaugeOk }
+            }
+        }
+        $head.Data = $games
+        $gameCol.Add($head)
+    }
 }
 
 function Start-GamesScan {
@@ -1337,6 +1364,10 @@ if (-not $env:HEADROOM_SNAPSHOT) { $restartTimer.Start() }
 # ================================================================== what's new
 # Newest first. Keys are full versions; the card title uses major.minor plus the update's name.
 $Changelog = [ordered]@{
+    '2.2.1' = @{ Name = 'Fast Lane'; Notes = @(
+        'Games are now grouped by the disk they are installed on. Each disk shows how much space is free, how many games are on it and how much space they take.'
+        'Search and sorting still work inside each disk group.'
+    ) }
     '2.2.0' = @{ Name = 'Fast Lane'; Notes = @(
         'Ping and network check on the PC health page: your ping, jitter (how much it wobbles) and packet loss, graded Great / OK / Laggy.'
         'Live download and upload speed, plus which apps are using the internet right now. Headroom warns you when OneDrive, a game launcher, a torrent app, Steam or Windows Update is downloading in the background.'

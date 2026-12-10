@@ -1280,8 +1280,32 @@
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,4,10">
               <StackPanel Margin="22,4,8,8">
                 <TextBlock x:Name="GamesLoading" Text="Finding your games..." Foreground="{StaticResource Muted}"/>
-                <ItemsControl x:Name="GamesGrid" ItemTemplate="{StaticResource GameCard}">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl x:Name="GamesGrid">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="0,0,0,10">
+                        <Grid Margin="0,4,14,10">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                          </Grid.ColumnDefinitions>
+                          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xEDA2;" FontFamily="{StaticResource Icons}" FontSize="15" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Title}" FontFamily="{StaticResource Display}" FontSize="15" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Sub}" Foreground="{StaticResource Muted}" FontSize="12" Margin="12,1,0,0" VerticalAlignment="Center"/>
+                          </StackPanel>
+                          <Grid Grid.Column="1" Width="160" Height="8" VerticalAlignment="Center" Margin="16,0,0,0">
+                            <Grid.Visibility><Binding Path="Flag"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding></Grid.Visibility>
+                            <Border CornerRadius="4" Background="#1F2840"/>
+                            <Border CornerRadius="4" Background="{Binding Brush}" HorizontalAlignment="Left" Width="{Binding Number}"/>
+                          </Grid>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Data}" ItemTemplate="{StaticResource GameCard}">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <TextBlock Text="Last-played dates come from Steam's own records. For other launchers, Headroom remembers each game from the first time it sees you play it." Foreground="{StaticResource Faint}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
               </StackPanel>

@@ -1251,10 +1251,11 @@ function Show-Headroom([bool]$startHidden) {
                     26 { Save-Snap 'health'; $ui.NavCleanup.IsChecked = $true }
                     30 { Save-Snap 'cleanup'; $ui.NavSettings.IsChecked = $true; $ui.SettingsPage.ScrollToEnd(); Show-Overlay $true }
                     33 { Save-Snap 'settings3'; $ow = $script:OverlayWin; $ow.UpdateLayout(); $rtb = New-Object Windows.Media.Imaging.RenderTargetBitmap([int]$ow.ActualWidth, [int]$ow.ActualHeight, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $rtb.Render($ow.Content); $enc = New-Object Windows.Media.Imaging.PngBitmapEncoder; $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($rtb)); $fs = [IO.File]::Create((Join-Path $env:HEADROOM_SNAPSHOT 'overlay.png')); $enc.Save($fs); $fs.Close(); Show-Overlay $false; $ui.NavGames.IsChecked = $true }
-                    56 { Save-Snap 'games'; $ui.SortSize.IsChecked = $true }
-                    57 { Save-Snap 'games2'; $ui.NavHealth.IsChecked = $true }
+                    56 { if ($gm.job -and $script:SnapWait++ -lt 150) { $script:SnapStep-- } else { Save-Snap 'games'; $ui.SortSize.IsChecked = $true } }
+                    57 { Save-Snap 'games2'; $lastGrp = @($gameCol)[-1]; if ($lastGrp) { $ui.GameSearch.Text = @($lastGrp.Data)[0].Title } }
+                    58 { Save-Snap 'games-search'; "groups=$(@($gameCol | ForEach-Object { $_.Title + ' (' + @($_.Data).Count + ')' }) -join ' | ')" | Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'games-groups.txt'); $ui.GameSearch.Text = ''; $ui.NavHealth.IsChecked = $true }
                     62 { Save-Snap 'health2'; Invoke-RestartReminder $true }
-                    63 { Save-Snap 'restart'; Show-News '2.2.0' $true }
+                    63 { Save-Snap 'restart'; Show-News '2.2.1' $true }
                     64 { Save-Snap 'whatsnew'; $ui.NewsOverlay.Visibility = 'Collapsed'; $ui.NavSettings.IsChecked = $true; $ui.SetRestartRemind.BringIntoView() }
                     65 { Save-Snap 'settings-restart'; $ui.BtnWhatsNew.BringIntoView() }
                     66 { Save-Snap 'settings-help'; $ui.NavCleanup.IsChecked = $true; $ui.TabLarge.IsChecked = $true; $ui.Min250.IsChecked = $true; $cl.folder = "$env:SystemDrive\"; Show-CleanTab 'large'; $script:SnapWait = 0; Start-FileScan }
@@ -1270,7 +1271,7 @@ function Show-Headroom([bool]$startHidden) {
                     69 { Save-Snap 'update' }
                     70 { $ui.UpdateOverlay.Visibility = 'Collapsed' }
                     71 { Save-Snap 'update-about' }
-                    { $_ -ge 58 -and $_ -le 61 } { }
+                    { $_ -ge 59 -and $_ -le 61 } { }
                     { $_ -ge 22 -and $_ -le 55 } { }
                     default { $this.Stop(); Exit-Headroom }
                 }

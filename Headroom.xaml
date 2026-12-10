@@ -830,6 +830,7 @@
             <TextBlock Text="&#xE70E;" FontFamily="{StaticResource Icons}" FontSize="15" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,2"/>
           </Grid>
           <TextBlock Text="Headroom" FontFamily="{StaticResource Display}" FontSize="17" FontWeight="SemiBold" Margin="11,0,0,1" VerticalAlignment="Center"/>
+          <TextBlock x:Name="Greeting" Foreground="{StaticResource Muted}" FontSize="13" Margin="14,1,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
         </StackPanel>
 
         <Border Grid.Column="1" VerticalAlignment="Center" CornerRadius="12" Background="#C0101626" BorderBrush="#232D46" BorderThickness="1" Padding="4" WindowChrome.IsHitTestVisibleInChrome="True">
@@ -961,6 +962,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
           <Grid Margin="24,18,18,8">
             <StackPanel>
@@ -1033,6 +1035,21 @@
               </StackPanel>
             </StackPanel>
           </ScrollViewer>
+          <Border x:Name="TipBar" Grid.Row="3" CornerRadius="12" Background="#0FFFFFFF" Padding="14,9" Margin="22,4,22,16">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="&#xEA80;" FontFamily="{StaticResource Icons}" FontSize="14" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                <TextBlock Text="TIP" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="9,0,12,0"/>
+              </StackPanel>
+              <TextBlock x:Name="TipText" Grid.Column="1" Text=" " Foreground="#C9D1E2" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <Button x:Name="BtnNextTip" Grid.Column="2" Style="{StaticResource Link}" Content="Next tip" VerticalAlignment="Center" Margin="14,0,0,0"/>
+            </Grid>
+          </Border>
         </Grid>
       </Border>
 
@@ -1159,6 +1176,19 @@
               <ItemsControl x:Name="ThemesList" ItemTemplate="{StaticResource ThemeSwatch}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               </ItemsControl>
+              <Border Height="1" Background="{StaticResource Line}" Margin="0,16,0,16"/>
+              <TextBlock Text="Your nickname" FontWeight="SemiBold"/>
+              <TextBlock Text="Headroom greets you with it and puts it on your Share my PC picture. Leave it empty for no greeting. It stays on this PC." Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,10" TextWrapping="Wrap"/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+                <TextBox x:Name="SetNickname" Width="220" MaxLength="20" ToolTip="Your nickname"/>
+                <Button x:Name="BtnSaveNickname" Style="{StaticResource Ghost}" Content="Save" Padding="16,7" Margin="8,0,0,0"/>
+              </StackPanel>
+              <CheckBox x:Name="SetShowTips" Style="{StaticResource Switch}">
+                <StackPanel>
+                  <TextBlock Text="Show a tip of the day on the Apps page" FontWeight="SemiBold"/>
+                  <TextBlock Text="Short gaming and PC tips, a new one every day" Foreground="{StaticResource Muted}" FontSize="12"/>
+                </StackPanel>
+              </CheckBox>
             </StackPanel>
           </Border>
 
@@ -1190,9 +1220,9 @@
           <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14">
             <StackPanel>
               <TextBlock Text="Help" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold"/>
-              <TextBlock Text="Missed what changed in the last update? Here it is again." Foreground="{StaticResource Muted}" Margin="0,3,0,16" TextWrapping="Wrap"/>
+              <TextBlock Text="New here, or missed what changed in the last update? Take the tour again or read what's new." Foreground="{StaticResource Muted}" Margin="0,3,0,16" TextWrapping="Wrap"/>
               <StackPanel Orientation="Horizontal">
-                <Button x:Name="BtnTourAgain" Style="{StaticResource Ghost}" Content="Show the tour again" Padding="14,7" Margin="0,0,10,0" Visibility="Collapsed"/>
+                <Button x:Name="BtnTourAgain" Style="{StaticResource Ghost}" Content="Show the tour again" Padding="14,7" Margin="0,0,10,0"/>
                 <Button x:Name="BtnWhatsNew" Style="{StaticResource Ghost}" Content="What's new in this version" Padding="14,7"/>
               </StackPanel>
             </StackPanel>
@@ -1475,7 +1505,7 @@
                   <TextBlock Text="Check again" Margin="8,0,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
               </Button>
-              <Button x:Name="BtnSharePc" Style="{StaticResource Ghost}" Padding="12,7" Margin="0,8,0,0" Visibility="Collapsed" ToolTip="Makes a picture of your PC specs and health score and copies it, ready to paste in Discord">
+              <Button x:Name="BtnSharePc" Style="{StaticResource Ghost}" Padding="12,7" Margin="0,8,0,0" HorizontalContentAlignment="Left" ToolTip="Makes a picture of your PC specs and health score and copies it, ready to paste in Discord">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="&#xE72D;" FontFamily="{StaticResource Icons}" FontSize="12" VerticalAlignment="Center"/>
                   <TextBlock Text="Share my PC" Margin="8,0,0,0" VerticalAlignment="Center"/>
@@ -1841,6 +1871,129 @@
             </ScrollViewer>
           </Border>
           <Button x:Name="BtnNewsOk" Style="{StaticResource Primary}" Content="Nice, got it" Height="44" FontSize="14" Margin="0,20,0,0"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Share my PC -->
+    <Grid x:Name="ShareOverlay" Background="#C8050811" Visibility="Collapsed">
+      <Border Style="{StaticResource Card}" Background="#F7121827" Width="660" Padding="28,24" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border.Effect><DropShadowEffect BlurRadius="50" ShadowDepth="10" Opacity="0.55" Color="Black"/></Border.Effect>
+        <StackPanel>
+          <TextBlock Text="Share my PC" FontFamily="{StaticResource Display}" FontSize="20" FontWeight="SemiBold"/>
+          <TextBlock Text="A picture of your PC to show your friends. Copy it, then paste it in Discord with Ctrl+V. It never includes your Windows user name or PC name." Foreground="{StaticResource Muted}" Margin="0,4,0,16" TextWrapping="Wrap"/>
+
+          <Border x:Name="ShareCard" Width="600" CornerRadius="18" BorderBrush="#2A3552" BorderThickness="1" Padding="28,24" HorizontalAlignment="Center">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#182036" Offset="0"/>
+                <GradientStop Color="#0C111E" Offset="1"/>
+              </LinearGradientBrush>
+            </Border.Background>
+            <StackPanel>
+              <Grid>
+                <StackPanel Orientation="Horizontal">
+                  <Grid Width="44" Height="44">
+                    <Border CornerRadius="13" Background="{DynamicResource Accent}"/>
+                    <TextBlock Text="&#xE70E;" FontFamily="{StaticResource Icons}" FontSize="20" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,2"/>
+                  </Grid>
+                  <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="ShareTitle" Text="My gaming PC" FontFamily="{StaticResource Display}" FontSize="22" FontWeight="SemiBold" Foreground="#F2F5FA"/>
+                    <TextBlock x:Name="ShareDate" Text=" " Foreground="#8B95AD" FontSize="12"/>
+                  </StackPanel>
+                </StackPanel>
+                <TextBlock Text="HEADROOM" FontSize="11" FontWeight="Bold" Foreground="#6B7591" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+              </Grid>
+              <Grid Margin="0,20,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="30"/>
+                  <ColumnDefinition Width="96"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="28"/>
+                  <RowDefinition Height="28"/>
+                  <RowDefinition Height="28"/>
+                  <RowDefinition Height="28"/>
+                  <RowDefinition Height="28"/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="&#xE950;" FontFamily="{StaticResource Icons}" FontSize="15" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="Processor" Foreground="#8B95AD" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="0" Grid.Column="2" x:Name="ShareCpu" Text="-" FontWeight="SemiBold" Foreground="#F2F5FA" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Row="1" Text="&#xE7F4;" FontFamily="{StaticResource Icons}" FontSize="15" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="Graphics" Foreground="#8B95AD" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Grid.Column="2" x:Name="ShareGpu" Text="-" FontWeight="SemiBold" Foreground="#F2F5FA" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Row="2" Text="&#xE964;" FontFamily="{StaticResource Icons}" FontSize="15" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="Memory" Foreground="#8B95AD" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="2" Grid.Column="2" x:Name="ShareRam" Text="-" FontWeight="SemiBold" Foreground="#F2F5FA" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Row="3" Text="&#xEDA2;" FontFamily="{StaticResource Icons}" FontSize="15" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="Storage" Foreground="#8B95AD" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="3" Grid.Column="2" x:Name="ShareDisk" Text="-" FontWeight="SemiBold" Foreground="#F2F5FA" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Row="4" Text="&#xE770;" FontFamily="{StaticResource Icons}" FontSize="15" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="4" Grid.Column="1" Text="System" Foreground="#8B95AD" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="4" Grid.Column="2" x:Name="ShareOs" Text="-" FontWeight="SemiBold" Foreground="#F2F5FA" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+              </Grid>
+              <Grid Margin="0,18,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="12"/>
+                  <ColumnDefinition Width="1.5*"/>
+                  <ColumnDefinition Width="12"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border CornerRadius="12" Background="#12FFFFFF" Padding="16,12">
+                  <StackPanel>
+                    <TextBlock Text="PC HEALTH" FontSize="10.5" FontWeight="Bold" Foreground="#8B95AD"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                      <TextBlock x:Name="ShareHealth" Text="-" FontFamily="{StaticResource Display}" FontSize="28" FontWeight="SemiBold" Foreground="#F2F5FA"/>
+                      <TextBlock Text=" / 100" Foreground="#8B95AD" FontSize="12" VerticalAlignment="Bottom" Margin="0,0,0,6"/>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Column="2" CornerRadius="12" Padding="16,12">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                      <GradientStop Color="#2A7C6CF6" Offset="0"/>
+                      <GradientStop Color="#1422D3EE" Offset="1"/>
+                    </LinearGradientBrush>
+                  </Border.Background>
+                  <StackPanel>
+                    <TextBlock Text="BENCHMARK SCORE" FontSize="10.5" FontWeight="Bold" Foreground="#8B95AD"/>
+                    <TextBlock x:Name="ShareBench" Text="-" FontFamily="{StaticResource Display}" FontSize="28" FontWeight="SemiBold" Foreground="#F2F5FA" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="ShareBenchSub" Text="Not tested yet" Foreground="#8B95AD" FontSize="11"/>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Column="4" CornerRadius="12" Background="#12FFFFFF" Padding="16,12">
+                  <StackPanel>
+                    <TextBlock Text="PING" FontSize="10.5" FontWeight="Bold" Foreground="#8B95AD"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                      <TextBlock x:Name="SharePing" Text="-" FontFamily="{StaticResource Display}" FontSize="28" FontWeight="SemiBold" Foreground="#F2F5FA"/>
+                      <TextBlock Text=" ms" Foreground="#8B95AD" FontSize="12" VerticalAlignment="Bottom" Margin="0,0,0,6"/>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border CornerRadius="12" Background="#0FFFFFFF" Padding="16,12" Margin="0,16,0,0">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Benchmark" FontWeight="SemiBold"/>
+                <TextBlock x:Name="BenchStatus" Text="A 15-second speed test of your processor and memory. Close your game first for the best score." Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,2,12,0"/>
+              </StackPanel>
+              <Button x:Name="BtnBench" Grid.Column="1" Style="{StaticResource Ghost}" Content="Run benchmark" Padding="14,7" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button x:Name="BtnShareClose" Style="{StaticResource Ghost}" Content="Close" Width="96" Height="44"/>
+            <Button x:Name="BtnShareSave" Style="{StaticResource Ghost}" Content="Save picture" Padding="16,0" Height="44" Margin="10,0,0,0"/>
+            <Button x:Name="BtnShareCopy" Style="{StaticResource Primary}" Content="Copy picture" Width="150" Height="44" FontSize="14" Margin="10,0,0,0"/>
+          </StackPanel>
         </StackPanel>
       </Border>
     </Grid>

@@ -45,6 +45,7 @@ $ConfigDefaults = [ordered]@{
     removedApps = @(); accent = 'aurora'; overlayAuto = $true; overlayCorner = 'TR'
     autoUpdate = $true; lastUpdateCheck = ''; skipVersion = ''
     restartReminder = $true; lastRestartRemind = ''; lastSeenVersion = ''; tourDone = $false
+    nickname = ''; showTips = $true; benchScore = 0; benchParts = ''; benchDate = ''
 }
 
 # ================================================================== danger zone (bloatware)
@@ -1255,7 +1256,7 @@ function Show-Headroom([bool]$startHidden) {
                     57 { Save-Snap 'games2'; $lastGrp = @($gameCol)[-1]; if ($lastGrp) { $ui.GameSearch.Text = @($lastGrp.Data)[0].Title } }
                     58 { Save-Snap 'games-search'; "groups=$(@($gameCol | ForEach-Object { $_.Title + ' (' + @($_.Data).Count + ')' }) -join ' | ')" | Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'games-groups.txt'); $ui.GameSearch.Text = ''; $ui.NavHealth.IsChecked = $true }
                     62 { Save-Snap 'health2'; Invoke-RestartReminder $true }
-                    63 { Save-Snap 'restart'; Show-News '2.2.1' $true }
+                    63 { Save-Snap 'restart'; Show-News '2.3.0' $true }
                     64 { Save-Snap 'whatsnew'; $ui.NewsOverlay.Visibility = 'Collapsed'; $ui.NavSettings.IsChecked = $true; $ui.SetRestartRemind.BringIntoView() }
                     65 { Save-Snap 'settings-restart'; $ui.BtnWhatsNew.BringIntoView() }
                     66 { Save-Snap 'settings-help'; $ui.NavCleanup.IsChecked = $true; $ui.TabLarge.IsChecked = $true; $ui.Min250.IsChecked = $true; $cl.folder = "$env:SystemDrive\"; Show-CleanTab 'large'; $script:SnapWait = 0; Start-FileScan }
@@ -1271,6 +1272,18 @@ function Show-Headroom([bool]$startHidden) {
                     69 { Save-Snap 'update' }
                     70 { $ui.UpdateOverlay.Visibility = 'Collapsed' }
                     71 { Save-Snap 'update-about' }
+                    72 { $ui.UpdateOverlay.Visibility = 'Collapsed'; $ui.NewsOverlay.Visibility = 'Collapsed'; $script:Cfg.nickname = 'Alex'; $ui.SetNickname.Text = 'Alex'; $ui.NavApps.IsChecked = $true; Update-Greeting; Update-Tip }
+                    73 { Save-Snap 'apps-greeting'; $ui.NavHealth.IsChecked = $true; Show-Share; $script:SnapWait = 0 }
+                    74 { if (($sh.specsJob -or $hl.job -or $nt.job) -and $script:SnapWait++ -lt 60) { $script:SnapStep-- } else { Update-ShareCard } }
+                    75 { Save-Snap 'share'; Start-Bench; $script:SnapWait = 0 }
+                    76 { if ($sh.job -and $script:SnapWait++ -lt 40) { if ($script:SnapWait -eq 6) { Save-Snap 'share-running' }; $script:SnapStep-- } }
+                    77 { Save-Snap 'share-bench'; $ui.BtnShareCopy.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))); "score=$($script:Cfg.benchScore) parts=$($script:Cfg.benchParts) specs=$($sh.specs | ConvertTo-Json -Compress)" | Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'bench.txt') }
+                    78 { $ui.ShareOverlay.Visibility = 'Collapsed'; Start-Tour }
+                    { $_ -ge 79 -and $_ -le 89 } { Save-Snap "tour$($tr.i + 1)"; Move-Tour 1 }
+                    90 { Save-Snap 'after-tour'; $ui.NavSettings.IsChecked = $true }
+                    91 { $ui.SetShowTips.BringIntoView() }
+                    92 { Save-Snap 'settings-you'; $ui.BtnTourAgain.BringIntoView() }
+                    93 { Save-Snap 'settings-help2' }
                     { $_ -ge 59 -and $_ -le 61 } { }
                     { $_ -ge 22 -and $_ -le 55 } { }
                     default { $this.Stop(); Exit-Headroom }

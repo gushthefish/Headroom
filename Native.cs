@@ -294,4 +294,55 @@ namespace Headroom
         public string Kind { get; set; }
         public string KindText { get; set; }
     }
+
+    // ------------------------------------------------------------------ benchmark (Share my PC score)
+    public static class Bench
+    {
+        public static double Sink;
+        const int Block = 20000;
+
+        // integer + floating point work for a fixed time; returns how many blocks were done
+        static long Work(int ms)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            ulong x = 88172645463325252UL; double d = 1.0; long n = 0;
+            while (sw.ElapsedMilliseconds < ms)
+            {
+                for (int i = 0; i < Block; i++)
+                {
+                    x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+                    d = d * 0.9999999 + (x & 1023) * 1e-7;
+                }
+                n++;
+            }
+            Sink += d + x;
+            return n;
+        }
+
+        // millions of steps per second on one core
+        public static double CpuSingle(int ms) { return Work(ms) * (double)Block / ms / 1000.0; }
+
+        // millions of steps per second on all cores together
+        public static double CpuMulti(int ms)
+        {
+            int t = Environment.ProcessorCount;
+            long[] r = new long[t];
+            var th = new System.Threading.Thread[t];
+            for (int i = 0; i < t; i++) { int k = i; th[i] = new System.Threading.Thread(() => { r[k] = Work(ms); }); th[i].IsBackground = true; th[i].Start(); }
+            foreach (var h in th) h.Join();
+            long s = 0; foreach (var v in r) s += v;
+            return s * (double)Block / ms / 1000.0;
+        }
+
+        // memory copy speed in GB/s (read + write)
+        public static double Memory(int ms)
+        {
+            int size = 64 * 1024 * 1024;
+            var a = new byte[size]; var b = new byte[size];
+            for (int i = 0; i < size; i += 4096) { a[i] = 1; b[i] = 1; }
+            var sw = System.Diagnostics.Stopwatch.StartNew(); long bytes = 0;
+            while (sw.ElapsedMilliseconds < ms) { Buffer.BlockCopy(a, 0, b, 0, size); bytes += size; }
+            return bytes * 2.0 / 1e9 / sw.Elapsed.TotalSeconds;
+        }
+    }
 }

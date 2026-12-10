@@ -1364,6 +1364,13 @@ if (-not $env:HEADROOM_SNAPSHOT) { $restartTimer.Start() }
 # ================================================================== what's new
 # Newest first. Keys are full versions; the card title uses major.minor plus the update's name.
 $Changelog = [ordered]@{
+    '2.3.0' = @{ Name = 'Show & Tell'; Notes = @(
+        'Share my PC: a picture of your processor, graphics card, memory, health score and ping, ready to paste in Discord. Find it on the PC health page.'
+        'Benchmark score: a 15-second speed test of your processor and memory. Your score goes on the Share my PC picture so you can compare with friends.'
+        'A quick tour of Headroom for new users. You can take it again any time from Settings > Help.'
+        'Set a nickname in Settings > Look and Headroom greets you by name.'
+        'Tip of the day on the Apps page, with a new gaming or PC tip every day. You can switch it off in Settings.'
+    ) }
     '2.2.1' = @{ Name = 'Fast Lane'; Notes = @(
         'Games are now grouped by the disk they are installed on. Each disk shows how much space is free, how many games are on it and how much space they take.'
         'Search and sorting still work inside each disk group.'
@@ -1400,10 +1407,13 @@ $win.Add_ContentRendered({
     try {
         if ($env:HEADROOM_SNAPSHOT) { return }
         $act = Get-NewsAction $script:CfgKeysBefore ([string]$script:Cfg.lastSeenVersion) $AppVersion
-        if ($act -eq 'none') { return }
-        if ($act -eq 'upgrade') { $script:Cfg.tourDone = $true }
-        $script:Cfg.lastSeenVersion = $AppVersion; Save-Config
-        if ($act -ne 'fresh') { Show-News $AppVersion $true }
+        if ($act -ne 'none') {
+            if ($act -eq 'upgrade') { $script:Cfg.tourDone = $true }
+            $script:Cfg.lastSeenVersion = $AppVersion; Save-Config
+        }
+        $news = $act -in 'upgrade', 'show'
+        if ($AppVersion -ne '0.0.0' -and -not $script:Cfg.tourDone) { $tr.afterNews = $news; Start-Tour }
+        elseif ($news) { Show-News $AppVersion $true }
     } catch { Write-ErrorLog $_ }
 })
 
@@ -1415,3 +1425,295 @@ $ui.NavHealth.Add_Checked({
     if (-not $healthCol.Count) { Start-HealthScan }
     try { if (-not $nt.ran) { Start-NetTest }; Start-NetRates } catch { Write-ErrorLog $_ }
 })
+
+# ================================================================== Share my PC + benchmark
+$SpecsScript = {
+    $ErrorActionPreference = 'SilentlyContinue'
+    $o = @{}
+    $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+    $cn = ($cpu.Name -replace '\((R|TM|tm)\)', '' -replace '\s+\d+-Core Processor', '' -replace '\s+Processor\s*$', '' -replace '\s+CPU\s+@.*$', '' -replace '\s+', ' ').Trim()
+    $o.Cpu = "$cn  ($($cpu.NumberOfCores) cores / $($cpu.NumberOfLogicalProcessors) threads)"
+    # the graphics card with the most memory (a Ryzen CPU also shows up as an "AMD Radeon" GPU)
+    $best = $null; $bestMem = -1L
+    foreach ($k in Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}') {
+        if ($k.PSChildName -notmatch '^\d{4}$') { continue }
+        $p = Get-ItemProperty $k.PSPath
+        if (-not $p.DriverDesc -or $p.DriverDesc -match 'Basic|Virtual|Remote|Parsec|Mirage|Meta') { continue }
+        $mem = 0L; $q = $p.'HardwareInformation.qwMemorySize'
+        if ($q) { $mem = [long]$q } else { $m = $p.'HardwareInformation.MemorySize'; if ($m -is [byte[]]) { $mem = [long][BitConverter]::ToUInt32($m, 0) } elseif ($m) { $mem = [long]$m } }
+        if ($mem -gt $bestMem) { $bestMem = $mem; $best = [string]$p.DriverDesc }
+    }
+    if (-not $best) { $best = [string](Get-CimInstance Win32_VideoController | Select-Object -First 1).Name }
+    $o.Gpu = if ($bestMem -ge 1GB) { "$best  ($([math]::Round($bestMem / 1GB)) GB)" } else { $best }
+    $mods = @(Get-CimInstance Win32_PhysicalMemory)
+    $ramGb = [math]::Round((($mods | Measure-Object Capacity -Sum).Sum) / 1GB)
+    $kind = switch ([int]$mods[0].SMBIOSMemoryType) { 34 { ' DDR5' } 26 { ' DDR4' } 24 { ' DDR3' } default { '' } }
+    $spd = [int]$mods[0].ConfiguredClockSpeed
+    $o.Ram = "$ramGb GB$kind" + $(if ($spd -gt 0) { " at $spd MT/s" } else { '' })
+    $total = 0L; $n = 0
+    foreach ($d in [IO.DriveInfo]::GetDrives()) { if ($d.DriveType -eq 'Fixed' -and $d.IsReady) { $total += $d.TotalSize; $n++ } }
+    $size = if ($total -ge 1TB) { '{0:0.#} TB' -f ($total / 1TB) } else { '{0:0} GB' -f ($total / 1GB) }
+    $o.Disk = "$size on $n " + $(if ($n -eq 1) { 'drive' } else { 'drives' })
+    $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+    $pn = [string]$cv.ProductName; if ([int]$cv.CurrentBuild -ge 22000) { $pn = $pn -replace 'Windows 10', 'Windows 11' }
+    $o.Os = ("$pn " + [string]$cv.DisplayVersion).Trim()
+    [pscustomobject]$o
+}
+
+$BenchScript = {
+    param($sync)
+    try {
+        $sync.stage = 'Testing one processor core'
+        $sync.single = [Headroom.Bench]::CpuSingle(4000)
+        $sync.stage = 'Testing all processor cores'
+        $sync.multi = [Headroom.Bench]::CpuMulti(6000)
+        $sync.stage = 'Testing memory speed'
+        $sync.mem = [Headroom.Bench]::Memory(4000)
+    } catch { $sync.err = "$_" }
+    $sync.done = $true
+}
+
+$sh = @{ specs = $null; specsJob = $null; job = $null; sync = $null; started = [datetime]::MinValue }
+
+function Update-ShareCard {
+    $nick = ([string]$script:Cfg.nickname).Trim()
+    $ui.ShareTitle.Text = if ($nick) { "$nick's gaming PC" } else { 'My gaming PC' }
+    $ui.ShareDate.Text = 'Headroom PC card  -  ' + (Get-Date).ToString('MMMM d, yyyy', [Globalization.CultureInfo]::InvariantCulture)
+    $sp = $sh.specs
+    foreach ($f in 'Cpu', 'Gpu', 'Ram', 'Disk', 'Os') { $ui["Share$f"].Text = if ($sp -and $sp.$f) { [string]$sp.$f } else { 'Checking...' } }
+    $score = [string]$ui.HealthScore.Text
+    if ($score -notmatch '^\d+$') { $last = @(Read-HealthHistory) | Select-Object -Last 1; $score = if ($last) { [string]$last.score } else { '-' } }
+    $ui.ShareHealth.Text = $score
+    $ui.SharePing.Text = if ([string]$ui.NetPing.Text -match '^(\d+) ms') { $Matches[1] } else { '-' }
+    if ([int]$script:Cfg.benchScore -gt 0) {
+        $ui.ShareBench.Text = '{0:N0}' -f [int]$script:Cfg.benchScore
+        $ui.ShareBenchSub.Text = [string]$script:Cfg.benchParts
+    } else { $ui.ShareBench.Text = '-'; $ui.ShareBenchSub.Text = 'Not tested yet' }
+}
+
+function Show-Share {
+    $ui.ShareOverlay.Visibility = 'Visible'
+    if (-not $sh.specs -and -not $sh.specsJob) { $sh.specsJob = Start-Worker $SpecsScript $null; $shTimer.Start() }
+    if ([int]$script:Cfg.benchScore -gt 0 -and -not $sh.job) { $ui.BenchStatus.Text = "Last tested $([string]$script:Cfg.benchDate). Run it again any time - close your game first for the best score." }
+    Update-ShareCard
+}
+
+function Start-Bench {
+    if ($sh.job) { return }
+    if ($script:GameRunning) { Show-Toast 'Close your game first, then run the benchmark' $Gly.Info; return }
+    $sh.sync = [hashtable]::Synchronized(@{ stage = 'Starting'; done = $false })
+    $sh.started = Get-Date
+    $ui.BtnBench.IsEnabled = $false; $ui.BtnBench.Content = 'Testing...'
+    $sh.job = Start-Worker $BenchScript $sh.sync
+    $shTimer.Start()
+}
+
+function Complete-Bench {
+    $y = $sh.sync
+    $ui.BtnBench.IsEnabled = $true; $ui.BtnBench.Content = 'Run again'
+    if ($y.err -or -not $y.mem) { $ui.BenchStatus.Text = "The benchmark couldn't finish. Try again in a moment."; if ($y.err) { Write-ErrorLog $y.err }; return }
+    $one = [math]::Round([double]$y.single * 2); $all = [math]::Round([double]$y.multi / 4); $memScore = [math]::Round([double]$y.mem * 50)
+    $script:Cfg.benchScore = [int]($one + $all + $memScore)
+    $script:Cfg.benchParts = "Single $one - Multi $all - RAM $memScore"
+    $script:Cfg.benchDate = (Get-Date).ToString('MMMM d, yyyy', [Globalization.CultureInfo]::InvariantCulture)
+    Save-Config
+    $ui.BenchStatus.Text = "Your score: $('{0:N0}' -f $script:Cfg.benchScore). Higher is faster. Compare it with friends who use Headroom too."
+    Update-ShareCard
+    Show-Toast "Benchmark done: $('{0:N0}' -f $script:Cfg.benchScore) points" $Gly.Check
+}
+
+$shTimer = New-Object Windows.Threading.DispatcherTimer
+$shTimer.Interval = [TimeSpan]::FromMilliseconds(250)
+$shTimer.Add_Tick({
+    try {
+        if ($sh.specsJob -and $sh.specsJob.Handle.IsCompleted) {
+            $res = $null; try { $res = @($sh.specsJob.PS.EndInvoke($sh.specsJob.Handle))[0] } catch { Write-ErrorLog $_ }
+            Stop-Worker $sh.specsJob; $sh.specsJob = $null; $sh.specs = $res
+            Update-ShareCard
+        }
+        if ($sh.job) {
+            if ($sh.sync.done) { Stop-Worker $sh.job; $sh.job = $null; Complete-Bench }
+            else { $ui.BenchStatus.Text = "$($sh.sync.stage)...  $([int]((Get-Date) - $sh.started).TotalSeconds) s  (keep your PC quiet for the best score)" }
+        }
+        if (-not $sh.specsJob -and -not $sh.job) { $shTimer.Stop() }
+    } catch { Write-ErrorLog $_ }
+})
+
+function Save-SharePicture {
+    Update-ShareCard
+    $el = $ui.ShareCard; $el.UpdateLayout()
+    $cw = $el.ActualWidth; $ch = $el.ActualHeight
+    $dv = New-Object Windows.Media.DrawingVisual
+    $dc = $dv.RenderOpen()
+    $dc.DrawRectangle((New-Object Windows.Media.VisualBrush($el)), $null, (New-Object Windows.Rect(0, 0, $cw, $ch)))
+    $dc.Close()
+    $bmp = New-Object Windows.Media.Imaging.RenderTargetBitmap([int]($cw * 2), [int]($ch * 2), 192, 192, [Windows.Media.PixelFormats]::Pbgra32)
+    $bmp.Render($dv); $bmp.Freeze()
+    $dir = if ($env:HEADROOM_SNAPSHOT) { $env:HEADROOM_SNAPSHOT } else { [Environment]::GetFolderPath('MyPictures') }
+    if (-not $dir -or -not (Test-Path $dir)) { $dir = $env:USERPROFILE }
+    $file = Join-Path $dir 'Headroom-my-pc.png'
+    $enc = New-Object Windows.Media.Imaging.PngBitmapEncoder; $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bmp))
+    $fs = [IO.File]::Create($file); try { $enc.Save($fs) } finally { $fs.Close() }
+    @{ File = $file; Image = $bmp }
+}
+
+$ui.BtnSharePc.Add_Click({ try { Show-Share } catch { Write-ErrorLog $_ } })
+$ui.BtnShareClose.Add_Click({ $ui.ShareOverlay.Visibility = 'Collapsed' })
+$ui.BtnBench.Add_Click({ try { Start-Bench } catch { Write-ErrorLog $_ } })
+$ui.BtnShareSave.Add_Click({
+    try {
+        $pic = Save-SharePicture
+        if (-not $env:HEADROOM_SNAPSHOT) { Start-Process explorer.exe "/select,`"$($pic.File)`"" }
+        Show-Toast 'Saved as Headroom-my-pc.png in your Pictures folder' $Gly.Check
+    } catch { Write-ErrorLog $_; Show-Toast "Couldn't save the picture" $Gly.Info }
+})
+$ui.BtnShareCopy.Add_Click({
+    try {
+        $pic = Save-SharePicture
+        if (-not $env:HEADROOM_SNAPSHOT) {
+            $data = New-Object Windows.DataObject
+            $data.SetImage($pic.Image)
+            $files = New-Object Collections.Specialized.StringCollection; [void]$files.Add($pic.File)
+            $data.SetFileDropList($files)
+            [Windows.Clipboard]::SetDataObject($data, $true)
+        }
+        Show-Toast 'Copied! Paste it in Discord with Ctrl+V' $Gly.Check
+    } catch { Write-ErrorLog $_; Show-Toast "Couldn't copy the picture - try again" $Gly.Info }
+})
+
+# ================================================================== first-run tour
+$TourSteps = @(
+    @{ T = $null; G = 0xE70E; Title = 'Welcome to Headroom'; Body = 'Headroom makes room for your games: it closes apps you don''t need while you play, cleans up junk and checks your PC. This quick tour shows you around - it takes about a minute.' }
+    @{ T = 'BtnOptimize'; G = 0xE945; Title = 'One button to free up memory'; Body = 'Optimize closes the apps you switched on in the list, so your game gets more memory. Restore brings them back quietly when you are done.' }
+    @{ T = 'AppsPage'; G = 0xE71D; Title = 'Your running apps'; Body = 'Switched on = closed when you press Optimize. Apps you might be using, like Discord or Spotify, stay open unless you say so.' }
+    @{ T = 'GameCard'; G = 0xE7FC; Title = 'Game boost'; Body = 'When a game starts, Headroom notices it by itself, gives it priority and switches to the fast power plan. Everything goes back to normal when you quit.' }
+    @{ T = 'NavGames'; G = 0xE7FC; Title = 'Your games'; Body = 'Every game installed from Steam, Epic, Xbox and more, grouped by disk. See which ones you haven''t played in ages and how much space they take.' }
+    @{ T = 'NavCleanup'; G = 0xE74D; Title = 'Cleanup'; Body = 'Get disk space back from junk files, huge forgotten files and duplicate copies. Files you delete go to the Recycle Bin first.' }
+    @{ T = 'NavHealth'; G = 0xE95E; Title = 'PC health'; Body = 'Checks the settings that slow games down and tests your ping. Share my PC makes a picture of your specs and benchmark score for your friends.' }
+    @{ T = 'NavSettings'; G = 0xE713; Title = 'Make it yours'; Body = 'Pick a colour, set your nickname and choose what Headroom does by itself when a game starts.' }
+    @{ T = 'NavDanger'; G = 0xE7BA; Title = 'Danger zone'; Body = 'Removes Windows apps you never use. You hold the button to confirm, so nothing happens by accident.' }
+    @{ T = $null; G = 0xE7F4; Hot = $true; Title = 'In-game overlay'; Body = 'Press these keys in a game to show or hide a small CPU, RAM and GPU readout in the corner of your screen.' }
+    @{ T = 'BtnClose'; G = 0xE8BB; Title = 'Closing keeps it running'; Body = 'The X sends Headroom to the tray next to the clock, where it keeps watching for games. Right-click the tray icon to quit.' }
+)
+$tr = @{ i = 0; afterNews = $false }
+
+function Show-TourStep {
+    $step = $TourSteps[$tr.i]; $cnt = $TourSteps.Count
+    $ui.TourTitle.Text = $step.Title; $ui.TourBody.Text = $step.Body; $ui.TourGlyph.Text = [string][char]$step.G
+    $ui.TourCount.Text = "$($tr.i + 1) of $cnt"
+    $ui.TourKeys.Visibility = if ($step.Hot) { 'Visible' } else { 'Collapsed' }
+    $ui.BtnTourBack.Visibility = if ($tr.i -gt 0) { 'Visible' } else { 'Collapsed' }
+    $ui.BtnTourSkip.Visibility = if ($tr.i -lt $cnt - 1) { 'Visible' } else { 'Hidden' }
+    $ui.BtnTourNext.Content = if ($tr.i -eq $cnt - 1) { "Let's go" } elseif ($tr.i -eq 0) { 'Show me' } else { 'Next' }
+    $ui.TourDots.Children.Clear()
+    for ($k = 0; $k -lt $cnt; $k++) {
+        $dot = New-Object Windows.Controls.Border
+        $dot.Height = 6; $dot.Width = if ($k -eq $tr.i) { 18 } else { 6 }; $dot.CornerRadius = New-Object Windows.CornerRadius(3)
+        $dot.Margin = New-Object Windows.Thickness(0, 0, 5, 0)
+        if ($k -eq $tr.i) { $dot.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, 'Accent') } else { $dot.Background = $C.Faint }
+        [void]$ui.TourDots.Children.Add($dot)
+    }
+    $ui.TourOverlay.UpdateLayout()
+    $ow = $ui.TourOverlay.ActualWidth; $oh = $ui.TourOverlay.ActualHeight
+    $full = New-Object Windows.Media.RectangleGeometry((New-Object Windows.Rect(0, 0, $ow, $oh)))
+    $el = if ($step.T) { $ui[$step.T] } else { $null }
+    $place = 'Center'
+    if ($el -and $el.IsVisible) {
+        $pad = 6
+        $pt = $el.TransformToVisual($ui.TourOverlay).Transform((New-Object Windows.Point(0, 0)))
+        $x1 = [math]::Max(2, $pt.X - $pad); $y1 = [math]::Max(2, $pt.Y - $pad)
+        $x2 = [math]::Min($ow - 2, $pt.X + $el.ActualWidth + $pad); $y2 = [math]::Min($oh - 2, $pt.Y + $el.ActualHeight + $pad)
+        $hole = New-Object Windows.Rect($x1, $y1, ([math]::Max(1, $x2 - $x1)), ([math]::Max(1, $y2 - $y1)))
+        $ui.TourDim.Data = New-Object Windows.Media.CombinedGeometry([Windows.Media.GeometryCombineMode]::Exclude, $full, (New-Object Windows.Media.RectangleGeometry($hole, 13, 13)))
+        $ui.TourRing.Margin = New-Object Windows.Thickness($hole.X, $hole.Y, 0, 0); $ui.TourRing.Width = $hole.Width; $ui.TourRing.Height = $hole.Height
+        $ui.TourRing.Visibility = 'Visible'
+        $place = if (($hole.Y + $hole.Height / 2) -gt $oh / 2) { 'Top' } else { 'Bottom' }
+    } else { $ui.TourDim.Data = $full; $ui.TourRing.Visibility = 'Collapsed' }
+    $ui.TourCard.VerticalAlignment = $place
+    $ui.TourCard.Margin = switch ($place) { 'Top' { New-Object Windows.Thickness(0, 70, 0, 0) } 'Bottom' { New-Object Windows.Thickness(0, 0, 0, 54) } default { New-Object Windows.Thickness(0) } }
+}
+function Start-Tour {
+    $ui.NavApps.IsChecked = $true
+    $tr.i = 0; $ui.TourOverlay.Visibility = 'Visible'
+    Show-TourStep
+}
+function Stop-Tour {
+    $ui.TourOverlay.Visibility = 'Collapsed'
+    $script:Cfg.tourDone = $true; Save-Config
+    if ($tr.afterNews) { $tr.afterNews = $false; Show-News $AppVersion $true }
+}
+function Move-Tour([int]$by) {
+    $tr.i += $by
+    if ($tr.i -ge $TourSteps.Count) { Stop-Tour } else { if ($tr.i -lt 0) { $tr.i = 0 }; Show-TourStep }
+}
+$ui.BtnTourNext.Add_Click({ try { Move-Tour 1 } catch { Write-ErrorLog $_ } })
+$ui.BtnTourBack.Add_Click({ try { Move-Tour -1 } catch { Write-ErrorLog $_ } })
+$ui.BtnTourSkip.Add_Click({ try { Stop-Tour } catch { Write-ErrorLog $_ } })
+$ui.BtnTourAgain.Add_Click({ try { $tr.afterNews = $false; Start-Tour } catch { Write-ErrorLog $_ } })
+$ui.TourOverlay.Add_SizeChanged({ try { if ($ui.TourOverlay.IsVisible) { Show-TourStep } } catch { Write-ErrorLog $_ } })
+$win.Add_PreviewKeyDown({
+    param($s, $e)
+    try {
+        if ($ui.TourOverlay.Visibility -ne 'Visible') { return }
+        switch ([string]$e.Key) {
+            { $_ -in 'Right', 'Return', 'Space' } { Move-Tour 1; $e.Handled = $true }
+            'Left' { Move-Tour -1; $e.Handled = $true }
+            'Escape' { Stop-Tour; $e.Handled = $true }
+        }
+    } catch { Write-ErrorLog $_ }
+})
+
+# ================================================================== nickname greeting + daily tip
+function Update-Greeting {
+    $nick = ([string]$script:Cfg.nickname).Trim()
+    if (-not $nick) { $ui.Greeting.Visibility = 'Collapsed'; return }
+    $hr = (Get-Date).Hour
+    $ui.Greeting.Text = if ($hr -lt 5) { "Up late, $nick?" } elseif ($hr -lt 12) { "Good morning, $nick" } elseif ($hr -lt 18) { "Good afternoon, $nick" } elseif ($hr -lt 22) { "Good evening, $nick" } else { "Late game, $nick?" }
+    $ui.Greeting.Visibility = 'Visible'
+}
+function Save-Nickname {
+    $nick = (([string]$ui.SetNickname.Text) -replace '[\x00-\x1F]', '').Trim()
+    if ($nick.Length -gt 20) { $nick = $nick.Substring(0, 20) }
+    $ui.SetNickname.Text = $nick
+    $script:Cfg.nickname = $nick; Save-Config
+    Update-Greeting
+    if ($nick) { Show-Toast "Nice to meet you, $nick!" $Gly.Check } else { Show-Toast 'Nickname removed' $Gly.Check }
+}
+$ui.SetNickname.Text = [string]$script:Cfg.nickname
+$ui.BtnSaveNickname.Add_Click({ try { Save-Nickname } catch { Write-ErrorLog $_ } })
+$ui.SetNickname.Add_KeyDown({ param($s, $e) try { if ($e.Key -eq 'Return') { Save-Nickname } } catch { Write-ErrorLog $_ } })
+
+$Tips = @(
+    'Press Ctrl+Shift+H in a game to show or hide the Headroom overlay.'
+    'A wired (Ethernet) cable to your router usually gives lower and steadier ping than Wi-Fi.'
+    'Close your browser before playing. A handful of tabs can easily use 1-2 GB of memory.'
+    'Check that your monitor runs at its full refresh rate: Windows Settings > System > Display > Advanced display. A 144 Hz screen stuck at 60 Hz is very common.'
+    'Update your graphics driver every few months. New drivers often fix bugs and speed up recent games.'
+    'Restart your PC every few days. It clears out memory leaks and finishes pending updates.'
+    'If your RAM box says something like DDR5-6000, turn on EXPO or XMP in the BIOS so it actually runs that fast.'
+    'Steam can move a game to another disk without downloading it again: right-click it > Properties > Installed Files > Move install folder.'
+    'Keep at least 15% of your system drive free so Windows and game updates have room to work.'
+    'Downloads in the background (Steam, Windows Update, OneDrive) raise your ping. PC health shows what is using the internet.'
+    'Playing on a laptop? Plug in the charger. On battery, the processor and graphics card slow down to save power.'
+    'Pick the game server region closest to you - distance adds ping that no setting can remove.'
+    'Turn off "Enhance pointer precision" in Windows mouse settings so your aim feels the same at any hand speed.'
+    'Turn off in-game overlays you never use (Steam, Discord, GeForce Experience) if a game stutters.'
+    'Games you haven''t played in 6 months show up in red on the Games tab - uninstalling them frees space fast.'
+    'Right-click the Headroom icon next to the clock to Optimize without opening the window.'
+    'Share my PC on the PC health page makes a picture of your specs to paste in Discord.'
+    'Capping your FPS a little below your monitor''s refresh rate (like 141 on a 144 Hz screen) can make games feel smoother.'
+    'Fullscreen mode usually has a bit less input delay than windowed mode.'
+    'Dust makes your PC hotter and slower. Clean the fans every few months - with the PC turned off and unplugged.'
+    'Cleanup > Large files finds huge files you forgot about, like old videos and installers.'
+    'Compare benchmark scores with friends: the Share my PC card shows yours.'
+)
+$tipState = @{ shift = 0 }
+function Update-Tip {
+    $ui.TipBar.Visibility = if ($script:Cfg.showTips) { 'Visible' } else { 'Collapsed' }
+    $ui.TipText.Text = $Tips[((Get-Date).DayOfYear + $tipState.shift) % $Tips.Count]
+}
+$ui.BtnNextTip.Add_Click({ $tipState.shift++; Update-Tip })
+$ui.SetShowTips.IsChecked = [bool]$script:Cfg.showTips
+$ui.SetShowTips.Add_Click({ try { $script:Cfg.showTips = [bool]$ui.SetShowTips.IsChecked; Save-Config; Update-Tip } catch { Write-ErrorLog $_ } })
+$win.Add_Activated({ try { Update-Greeting; Update-Tip } catch { Write-ErrorLog $_ } })
+Update-Greeting; Update-Tip

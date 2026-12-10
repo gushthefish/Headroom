@@ -47,6 +47,8 @@ $ConfigDefaults = [ordered]@{
     restartReminder = $true; lastRestartRemind = ''; lastSeenVersion = ''; tourDone = $false
     nickname = ''; showTips = $true; benchScore = 0; benchParts = ''; benchDate = ''
     customThemes = @(); corners = 'normal'; textSize = 'normal'; font = 'clean'; animSpeed = 'normal'; gaugeStyle = 'ring'
+    tabOrder = @('apps', 'games', 'cleanup', 'health', 'settings', 'danger'); hiddenTabs = @(); startPage = 'apps'
+    gameCardSize = 'normal'; hiddenGames = @(); startMenu = $true
 }
 
 # ================================================================== danger zone (bloatware)
@@ -1181,6 +1183,15 @@ function Show-Headroom([bool]$startHidden) {
             } catch { Write-ErrorLog $_ }
         })
     }
+    $ui.BtnBoostReset.Add_Click({
+        try {
+            foreach ($kv in @{ SetAutoDetect = 'autoDetectGames'; SetBoost = 'boostGames'; SetGamePower = 'gamePowerPlan'; SetAutoOptimize = 'autoOptimizeOnGame' }.GetEnumerator()) {
+                $script:Cfg.($kv.Value) = [bool]$ConfigDefaults[$kv.Value]; $ui[$kv.Key].IsChecked = [bool]$ConfigDefaults[$kv.Value]
+            }
+            Save-Config; [void](Sync-PowerPlan $script:GameRunning); Update-GameCard
+            Show-Toast 'Game boost switches are back to normal' $Gly.Undo
+        } catch { Write-ErrorLog $_ }
+    })
     $ui.SetStartup.Add_Click({
         try {
             if ($ui.SetStartup.IsChecked) { Set-ItemProperty $runKey -Name 'Headroom' -Value "`"$env:HEADROOM_EXE`" --tray"; Show-Toast 'Headroom will start with Windows' $Gly.Check }
@@ -1227,6 +1238,7 @@ function Show-Headroom([bool]$startHidden) {
     $ui.NavApps.Add_Checked({ Show-Page 'AppsPage'; try { Update-AppList } catch { Write-ErrorLog $_ } })
     $ui.NavSettings.Add_Checked({ Show-Page 'SettingsPage'; Update-MemList; Update-RunningSuggestions })
     $ui.NavDanger.Add_Checked({ Show-Page 'DangerPage'; Start-BloatScan })
+    try { Open-StartPage } catch { Write-ErrorLog $_ }
 
     $ui.BtnMin.Add_Click({ $win.WindowState = 'Minimized' })
     $ui.BtnMax.Add_Click({ $win.WindowState = if ($win.WindowState -eq 'Maximized') { 'Normal' } else { 'Maximized' } })
@@ -1361,6 +1373,33 @@ function Show-Headroom([bool]$startHidden) {
                     100 { Save-Snap 'apps-style2'; $ui.LkFn_comic.IsChecked = $true; $ui.LkTx_small.IsChecked = $true; $ui.NavSettings.IsChecked = $true; $ui.ThemesList.BringIntoView() }
                     101 { Save-Snap 'look-style2'; $ui.BtnThemeDelete.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))); $ui.BtnLookReset.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
                     102 { Save-Snap 'look-reset'; "after: accent=$($script:Cfg.accent) custom=$(@($script:Cfg.customThemes).Count) corners=$($script:Cfg.corners) font=$($script:Cfg.font) anim=$($script:Cfg.animSpeed)" | Add-Content (Join-Path $env:HEADROOM_SNAPSHOT 'themes.txt') }
+                    103 { $ui.NavSettings.IsChecked = $true; $ui.SettingsSearch.Text = 'tabs' }
+                    104 { Save-Snap 'settings-search'; $ui.SettingsSearch.Text = 'zzzz' }
+                    105 { Save-Snap 'settings-search-none'; $ui.SettingsSearch.Text = ''; $ui.TabsCard.BringIntoView() }
+                    106 { Save-Snap 'tabs-card'; Move-Tab 'danger' -1; Move-Tab 'danger' -1; Move-Tab 'games' -1; Set-TabShown 'cleanup' $false; $ui.StPg_health.IsChecked = $true; $ui.TabsCard.BringIntoView() }
+                    107 { Save-Snap 'tabs-changed'; "order=$(@(Get-TabOrder) -join ',') hidden=$(@($script:Cfg.hiddenTabs) -join ',') start=$($script:Cfg.startPage) nav=$(@($ui.NavBar.Children | ForEach-Object { $_.Name + ':' + $_.Visibility }) -join ',')" | Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'rearranged.txt'); Start-Tour }
+                    108 { Save-Snap 'tour-tabs'; "tour steps=$($tr.steps.Count) of $($TourSteps.Count)" | Add-Content (Join-Path $env:HEADROOM_SNAPSHOT 'rearranged.txt'); Stop-Tour; $ui.NavApps.IsChecked = $true; Open-StartPage }
+                    109 { Save-Snap 'startpage'; "start=$(Get-StartTab) healthChecked=$($ui.NavHealth.IsChecked)" | Add-Content (Join-Path $env:HEADROOM_SNAPSHOT 'rearranged.txt'); Set-TabShown 'health' $false; "after hiding health: start=$(Get-StartTab) settingsChecked=$($ui.NavSettings.IsChecked)" | Add-Content (Join-Path $env:HEADROOM_SNAPSHOT 'rearranged.txt'); $ui.TabsCard.BringIntoView() }
+                    110 { Save-Snap 'tabs-hidden2'; $ui.BtnTabsReset.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+                    111 { Save-Snap 'tabs-reset'; "reset: order=$(@(Get-TabOrder) -join ',') hidden=$(@($script:Cfg.hiddenTabs).Count) start=$($script:Cfg.startPage)" | Add-Content (Join-Path $env:HEADROOM_SNAPSHOT 'rearranged.txt'); $ui.NavGames.IsChecked = $true; $ui.GcSz_small.IsChecked = $true }
+                    112 { Save-Snap 'games-compact'; $ui.GcSz_big.IsChecked = $true }
+                    113 {
+                        Save-Snap 'games-big'; $ui.GcSz_normal.IsChecked = $true
+                        $script:SnapHid = @(@(@($gameCol)[0].Data) | Select-Object -First 2 | ForEach-Object { $_.Title })
+                        $before = $ui.GamesCount.Text
+                        foreach ($nm in $script:SnapHid) { Set-GameHidden $nm $true }
+                        "hid=$($script:SnapHid -join ' | ') count before=$before after=$($ui.GamesCount.Text) link=$($ui.BtnGamesHidden.Content) size=$($script:Cfg.gameCardSize)" | Add-Content (Join-Path $env:HEADROOM_SNAPSHOT 'rearranged.txt')
+                    }
+                    114 { Save-Snap 'games-hidden'; $ui.BtnGamesHidden.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+                    115 { Save-Snap 'settings-games'; if ($script:SnapHid) { Set-GameHidden $script:SnapHid[0] $false }; "unhid one: hidden=$(@($script:Cfg.hiddenGames) -join ' | ')" | Add-Content (Join-Path $env:HEADROOM_SNAPSHOT 'rearranged.txt'); $ui.BtnGamesSetReset.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))); $ui.NavGames.IsChecked = $true }
+                    116 {
+                        Save-Snap 'games-reset'
+                        $script:Cfg.boostGames = $false; $ui.SetBoost.IsChecked = $false; $script:Cfg.overlayCorner = 'BL'; $ui.OvBL.IsChecked = $true; $script:Cfg.overlayAuto = $false
+                        $ui.BtnBoostReset.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))); $ui.BtnOverlayReset.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+                        "resets: hiddenGames=$(@($script:Cfg.hiddenGames).Count) size=$($script:Cfg.gameCardSize) boost=$($script:Cfg.boostGames) boostSwitch=$($ui.SetBoost.IsChecked) corner=$($script:Cfg.overlayCorner) overlayAuto=$($script:Cfg.overlayAuto) startMenu=$($script:Cfg.startMenu)" | Add-Content (Join-Path $env:HEADROOM_SNAPSHOT 'rearranged.txt')
+                        $ui.NavSettings.IsChecked = $true; $ui.SettingsSearch.Text = 'overlay'
+                    }
+                    117 { Save-Snap 'settings-search2'; $ui.SettingsSearch.Text = '' }
                     { $_ -ge 59 -and $_ -le 61 } { }
                     { $_ -ge 22 -and $_ -le 55 } { }
                     default { $this.Stop(); Exit-Headroom }

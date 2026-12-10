@@ -496,7 +496,10 @@ $gm = @{ job = $null; all = @() }
 
 function Update-GameView {
     $q = $ui.GameSearch.Text.Trim()
-    $list = @($gm.all | Where-Object { -not $q -or $_.Title -like "*$q*" })
+    $hidSet = @{}; foreach ($h in @($script:Cfg.hiddenGames)) { if ($h) { $hidSet[[string]$h] = $true } }
+    $shown = @($gm.all | Where-Object { -not $hidSet.ContainsKey([string]$_.Title) })
+    Update-GameStats $shown
+    $list = @($shown | Where-Object { -not $q -or $_.Title -like "*$q*" })
     $never = [datetime]'1900-01-01'
     $list = if ($ui.SortRecent.IsChecked) { $list | Sort-Object { if ($_.Data) { $_.Data } else { $never } } -Descending }
             elseif ($ui.SortSize.IsChecked) { $list | Sort-Object Bytes -Descending }
@@ -549,7 +552,8 @@ function Complete-GamesScan($found) {
         $sub = if ($o.Last) { "Played " + (Format-Ago $o.Last).ToLower() } elseif ($o.Tracked) { 'Never played' } else { 'Not tracked yet' }
         $sub = $sub -replace '^Played today$', 'Played today' -replace '^Played just now$', 'Playing now'
         $brush = if ($null -eq $days) { $(if ($o.Tracked) { $C.Rose } else { $C.Faint }) } elseif ($days -lt 30) { $C.Teal } elseif ($days -lt 180) { $C.Amber } else { $C.Rose }
-        if (($null -ne $days -and $days -ge 180) -or ($o.Tracked -and -not $o.Last)) { $stale++; $staleBytes += [long]$o.Bytes }
+        $isStale = (($null -ne $days -and $days -ge 180) -or ($o.Tracked -and -not $o.Last))
+        if ($isStale) { $stale++; $staleBytes += [long]$o.Bytes }
         $total += [long]$o.Bytes
         $extra = Format-Bytes $o.Bytes
         if ($o.Minutes -ge 60) { $extra += "  -  $([math]::Round($o.Minutes / 60)) h played" } elseif ($o.Minutes -gt 0) { $extra += "  -  $($o.Minutes) min played" }
@@ -557,14 +561,22 @@ function Complete-GamesScan($found) {
         if ($o.Cover) { try { $bmp = New-Object Windows.Media.Imaging.BitmapImage; $bmp.BeginInit(); $bmp.UriSource = New-Object Uri($o.Cover); $bmp.DecodePixelWidth = 344; $bmp.CacheOption = 'OnLoad'; $bmp.EndInit(); $bmp.Freeze(); $img = $bmp } catch {} }
         $it = New-Item2 @{ Title = $o.Name; Sub = $sub; Extra = $extra; Badge = $o.Source; Brush = $brush; Image = $img; Path = $o.Path; Bytes = [long]$o.Bytes; Key = [string]$o.Launch; Group = [string]$o.Uninstall; Flag = [bool]$o.Tracked }
         $it.Data = $o.Last
+        $it.Number = if ($isStale) { 1 } else { 0 }
         [void]$items.Add($it)
     }
     $gm.all = $items.ToArray()
     $ui.GamesLoading.Visibility = if ($items.Count) { 'Collapsed' } else { 'Visible' }
     if (-not $items.Count) { $ui.GamesLoading.Text = "No installed games found." }
-    $ui.GamesCount.Text = "$($items.Count)"; $ui.GamesSize.Text = Format-Bytes $total; $ui.GamesStale.Text = "$stale"
-    $ui.GamesHint.Text = if ($stale) { "$stale of your games haven't been played in 6 months or more. Together they take up $(Format-Bytes $staleBytes) - uninstalling them gets that space back." } else { 'Everything here has been played recently. Nice.' }
     Update-GameView
+}
+
+# counts at the top of the Games tab (hidden games don't count)
+function Update-GameStats($shown) {
+    if (-not $gm.all.Count) { return }
+    $total = 0L; $stale = 0; $staleBytes = 0L
+    foreach ($it in @($shown)) { if ($it.Bytes -gt 0) { $total += $it.Bytes }; if ($it.Number -eq 1) { $stale++; if ($it.Bytes -gt 0) { $staleBytes += $it.Bytes } } }
+    $ui.GamesCount.Text = "$(@($shown).Count)"; $ui.GamesSize.Text = Format-Bytes $total; $ui.GamesStale.Text = "$stale"
+    $ui.GamesHint.Text = if ($stale) { "$stale of your games haven't been played in 6 months or more. Together they take up $(Format-Bytes $staleBytes) - uninstalling them gets that space back." } else { 'Everything here has been played recently. Nice.' }
 }
 
 $gmTimer = New-Object Windows.Threading.DispatcherTimer
@@ -590,6 +602,7 @@ $ui.GamesGrid.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [
                 Show-Toast "Starting $($it.Title)..." $Gly.Game
             }
             'folder' { Open-Thing $it.Path }
+            'hide' { Set-GameHidden $it.Title $true; Show-Toast "Hid $($it.Title). Settings > Games tab brings it back" $Gly.Check }
             'uninstall' {
                 Open-Thing $it.Group
                 if ($it.Group -like 'ms-settings*') { Show-Toast "Find $($it.Title) in the list to uninstall it" $Gly.Info }
@@ -1203,6 +1216,14 @@ function Register-OverlayGame([bool]$running) {
 
 $ui.SetOverlay.IsChecked = [bool]$script:Cfg.overlayAuto
 $ui.SetOverlay.Add_Click({ $script:Cfg.overlayAuto = [bool]$ui.SetOverlay.IsChecked; Save-Config })
+$ui.BtnOverlayReset.Add_Click({
+    try {
+        $script:Cfg.overlayAuto = [bool]$ConfigDefaults.overlayAuto; $ui.SetOverlay.IsChecked = $script:Cfg.overlayAuto
+        $script:Cfg.overlayCorner = $ConfigDefaults.overlayCorner; $ui.OvTR.IsChecked = $true
+        Save-Config; Set-OverlayPosition
+        Show-Toast 'Overlay is back to normal' $Gly.Undo
+    } catch { Write-ErrorLog $_ }
+})
 foreach ($n in 'OvTL', 'OvTR', 'OvBL', 'OvBR') {
     if ($ui[$n].Tag -eq $script:Cfg.overlayCorner) { $ui[$n].IsChecked = $true }
     $ui[$n].Add_Checked({ $script:Cfg.overlayCorner = [string]$this.Tag; Save-Config; Set-OverlayPosition })
@@ -1625,6 +1646,14 @@ if (-not $env:HEADROOM_SNAPSHOT) { $restartTimer.Start() }
 # ================================================================== what's new
 # Newest first. Keys are full versions; the card title uses major.minor plus the update's name.
 $Changelog = [ordered]@{
+    '2.5.0' = @{ Name = 'Rearranged'; Notes = @(
+        'Move the tabs at the top around, or hide the ones you never use. Settings > Tabs. Settings itself always stays.'
+        'Pick which page Headroom opens on.'
+        'Game cards come in three sizes: Compact, Normal and Big covers.'
+        'Hide games you don''t want on the Games tab (point at one and click the eye). Bring them back in Settings > Games tab.'
+        'A search box at the top of Settings, and reset buttons for the tabs, the Games tab, Game boost and the overlay.'
+        'Headroom now shows up when you type "headroom" in Windows search.'
+    ) }
     '2.4.1' = @{ Name = 'Fresh Paint'; Notes = @(
         'When an update is ready, Headroom now shows what''s in it instead of just saying "Bug fixes and improvements".'
         'Update notes have headings and bold bits, so they''re quicker to read.'
@@ -1862,15 +1891,15 @@ $TourSteps = @(
     @{ T = 'NavGames'; G = 0xE7FC; Title = 'Your games'; Body = 'Every game installed from Steam, Epic, Xbox and more, grouped by disk. See which ones you haven''t played in ages and how much space they take.' }
     @{ T = 'NavCleanup'; G = 0xE74D; Title = 'Cleanup'; Body = 'Get disk space back from junk files, huge forgotten files and duplicate copies. Files you delete go to the Recycle Bin first.' }
     @{ T = 'NavHealth'; G = 0xE95E; Title = 'PC health'; Body = 'Checks the settings that slow games down and tests your ping. Share my PC makes a picture of your specs and benchmark score for your friends.' }
-    @{ T = 'NavSettings'; G = 0xE713; Title = 'Make it yours'; Body = 'Pick or make a colour theme, change corners, fonts and text size, set your nickname and choose what Headroom does by itself when a game starts.' }
+    @{ T = 'NavSettings'; G = 0xE713; Title = 'Make it yours'; Body = 'Pick or make a colour theme, move or hide these tabs, set your nickname and choose what Headroom does by itself when a game starts. The search box at the top finds any setting.' }
     @{ T = 'NavDanger'; G = 0xE7BA; Title = 'Danger zone'; Body = 'Removes Windows apps you never use. You hold the button to confirm, so nothing happens by accident.' }
     @{ T = $null; G = 0xE7F4; Hot = $true; Title = 'In-game overlay'; Body = 'Press these keys in a game to show or hide a small CPU, RAM and GPU readout in the corner of your screen.' }
     @{ T = 'BtnClose'; G = 0xE8BB; Title = 'Closing keeps it running'; Body = 'The X sends Headroom to the tray next to the clock, where it keeps watching for games. Right-click the tray icon to quit.' }
 )
-$tr = @{ i = 0; afterNews = $false }
+$tr = @{ i = 0; afterNews = $false; steps = $TourSteps }
 
 function Show-TourStep {
-    $step = $TourSteps[$tr.i]; $cnt = $TourSteps.Count
+    $step = $tr.steps[$tr.i]; $cnt = $tr.steps.Count
     $ui.TourTitle.Text = $step.Title; $ui.TourBody.Text = $step.Body; $ui.TourGlyph.Text = [string][char]$step.G
     $ui.TourCount.Text = "$($tr.i + 1) of $cnt"
     $ui.TourKeys.Visibility = if ($step.Hot) { 'Visible' } else { 'Collapsed' }
@@ -1905,6 +1934,8 @@ function Show-TourStep {
     $ui.TourCard.Margin = switch ($place) { 'Top' { New-Object Windows.Thickness(0, 70, 0, 0) } 'Bottom' { New-Object Windows.Thickness(0, 0, 0, 54) } default { New-Object Windows.Thickness(0) } }
 }
 function Start-Tour {
+    # skip the steps for tabs you've hidden
+    $tr.steps = @($TourSteps | Where-Object { -not $_.T -or $_.T -notlike 'Nav*' -or $ui[$_.T].Visibility -eq 'Visible' })
     $ui.NavApps.IsChecked = $true
     $tr.i = 0; $ui.TourOverlay.Visibility = 'Visible'
     Show-TourStep
@@ -1912,11 +1943,12 @@ function Start-Tour {
 function Stop-Tour {
     $ui.TourOverlay.Visibility = 'Collapsed'
     $script:Cfg.tourDone = $true; Save-Config
+    if (-not (Test-TabShown 'apps')) { Open-StartPage }
     if ($tr.afterNews) { $tr.afterNews = $false; Show-News $AppVersion $true }
 }
 function Move-Tour([int]$by) {
     $tr.i += $by
-    if ($tr.i -ge $TourSteps.Count) { Stop-Tour } else { if ($tr.i -lt 0) { $tr.i = 0 }; Show-TourStep }
+    if ($tr.i -ge $tr.steps.Count) { Stop-Tour } else { if ($tr.i -lt 0) { $tr.i = 0 }; Show-TourStep }
 }
 $ui.BtnTourNext.Add_Click({ try { Move-Tour 1 } catch { Write-ErrorLog $_ } })
 $ui.BtnTourBack.Add_Click({ try { Move-Tour -1 } catch { Write-ErrorLog $_ } })
@@ -1989,3 +2021,203 @@ $ui.SetShowTips.IsChecked = [bool]$script:Cfg.showTips
 $ui.SetShowTips.Add_Click({ try { $script:Cfg.showTips = [bool]$ui.SetShowTips.IsChecked; Save-Config; Update-Tip } catch { Write-ErrorLog $_ } })
 $win.Add_Activated({ try { Update-Greeting; Update-Tip } catch { Write-ErrorLog $_ } })
 Update-Greeting; Update-Tip
+
+# ================================================================== tabs, start page, games tab, settings search (2.5 Rearranged)
+$TabNav = [ordered]@{ apps = 'NavApps'; games = 'NavGames'; cleanup = 'NavCleanup'; health = 'NavHealth'; settings = 'NavSettings'; danger = 'NavDanger' }
+$rar = @{ busy = $false; cards = $null }
+
+# saved order, fixed up so every tab is in it exactly once
+function Get-TabOrder {
+    $order = New-Object System.Collections.ArrayList
+    foreach ($t in @($script:Cfg.tabOrder)) { $t = [string]$t; if ($TabNav.Contains($t) -and -not $order.Contains($t)) { [void]$order.Add($t) } }
+    foreach ($t in $TabNav.Keys) { if (-not $order.Contains($t)) { [void]$order.Add($t) } }
+    $order.ToArray()
+}
+function Test-TabShown([string]$id) { $id -eq 'settings' -or -not (@($script:Cfg.hiddenTabs) -contains $id) }
+function Get-StartTab {
+    $want = [string]$script:Cfg.startPage
+    if ($TabNav.Contains($want) -and (Test-TabShown $want)) { return $want }
+    foreach ($t in @(Get-TabOrder)) { if (Test-TabShown $t) { return $t } }
+    'settings'
+}
+function Open-StartPage { $ui[$TabNav[(Get-StartTab)]].IsChecked = $true }
+
+function Update-TabList {
+    $rows = New-Object System.Collections.ArrayList
+    foreach ($t in @(Get-TabOrder)) {
+        $isSet = ($t -eq 'settings')
+        [void]$rows.Add((New-Item2 @{ Title = [string]$ui[$TabNav[$t]].Content; Key = $t; Flag = (Test-TabShown $t); Badge = $(if ($isSet) { 'Always shown' } else { '' }); Action = $(if ($isSet) { '' } else { 'x' }) }))
+    }
+    $ui.TabsList.ItemsSource = $rows.ToArray()
+    $rar.busy = $true
+    try { $ui['StPg_' + (Get-StartTab)].IsChecked = $true } finally { $rar.busy = $false }
+}
+function Update-Tabs {
+    $order = @(Get-TabOrder)
+    $segs = $ui.StPg_apps.Parent
+    $ui.NavBar.Children.Clear(); $segs.Children.Clear()
+    foreach ($t in $order) {
+        $vis = if (Test-TabShown $t) { 'Visible' } else { 'Collapsed' }
+        $nb = $ui[$TabNav[$t]]; [void]$ui.NavBar.Children.Add($nb); $nb.Visibility = $vis
+        $sp = $ui['StPg_' + $t]; [void]$segs.Children.Add($sp); $sp.Visibility = $vis
+    }
+    # the page you're on got hidden: go to Settings, which always stays
+    foreach ($t in $order) { if (-not (Test-TabShown $t) -and $ui[$TabNav[$t]].IsChecked) { $ui.NavSettings.IsChecked = $true } }
+    Update-TabList
+}
+function Move-Tab([string]$id, [int]$by) {
+    $order = [Collections.ArrayList]@(Get-TabOrder)
+    $i = $order.IndexOf($id); $j = $i + $by
+    if ($i -lt 0 -or $j -lt 0 -or $j -ge $order.Count) { return }
+    $order[$i] = $order[$j]; $order[$j] = $id
+    $script:Cfg.tabOrder = [object[]]$order.ToArray(); Save-Config
+    Update-Tabs
+}
+function Set-TabShown([string]$id, [bool]$show) {
+    if ($id -eq 'settings' -or -not $TabNav.Contains($id)) { return }
+    $left = @($script:Cfg.hiddenTabs | Where-Object { $_ -and $_ -ne $id })
+    if (-not $show) { $left += $id }
+    $script:Cfg.hiddenTabs = [object[]]$left; Save-Config
+    Update-Tabs
+    $nm = [string]$ui[$TabNav[$id]].Content
+    if ($show) { Show-Toast "$nm tab is back" } else { Show-Toast "$nm tab hidden. Switch it back on here any time" }
+}
+$ui.TabsList.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] {
+    param($s, $e)
+    try {
+        $b = $e.OriginalSource; $it = $b.Tag
+        if ($it -isnot [Headroom.Item]) { return }
+        switch ([string]$b.CommandParameter) {
+            'up' { Move-Tab $it.Key -1 }
+            'down' { Move-Tab $it.Key 1 }
+            'show' { Set-TabShown $it.Key ([bool]$b.IsChecked) }
+        }
+    } catch { Write-ErrorLog $_ }
+})
+foreach ($t in $TabNav.Keys) {
+    $ui['StPg_' + $t].Tag = $t
+    $ui['StPg_' + $t].Add_Checked({
+        try {
+            if ($rar.busy) { return }
+            $script:Cfg.startPage = [string]$this.Tag; Save-Config
+            Show-Toast "Headroom will open on $($this.Content) from now on"
+        } catch { Write-ErrorLog $_ }
+    })
+}
+$ui.BtnTabsReset.Add_Click({
+    try {
+        $script:Cfg.tabOrder = [object[]]@($ConfigDefaults.tabOrder); $script:Cfg.hiddenTabs = @(); $script:Cfg.startPage = $ConfigDefaults.startPage
+        Save-Config; Update-Tabs
+        Show-Toast 'Tabs are back to normal' $Gly.Undo
+    } catch { Write-ErrorLog $_ }
+})
+Update-Tabs
+
+# --- games tab: card size and hidden games
+$GameCardSizes = @{ small = @(136, 178); normal = @(172, 226); big = @(224, 294) }
+function Set-GameCardSize {
+    $sz = $GameCardSizes[[string]$script:Cfg.gameCardSize]; if (-not $sz) { $sz = $GameCardSizes.normal }
+    $win.Resources['GameCardW'] = [double]$sz[0]; $win.Resources['GameCoverH'] = [double]$sz[1]
+}
+function Update-HiddenGames {
+    $names = @($script:Cfg.hiddenGames | Where-Object { $_ } | ForEach-Object { [string]$_ } | Sort-Object -Unique)
+    $ui.HiddenGamesList.ItemsSource = $names
+    $ui.HiddenGamesEmpty.Visibility = if ($names.Count) { 'Collapsed' } else { 'Visible' }
+    $ui.BtnGamesHidden.Content = "$($names.Count) hidden"
+    $ui.BtnGamesHidden.Visibility = if ($names.Count) { 'Visible' } else { 'Collapsed' }
+}
+function Set-GameHidden([string]$title, [bool]$hide) {
+    if (-not $title) { return }
+    $left = @($script:Cfg.hiddenGames | Where-Object { $_ -and $_ -ne $title })
+    if ($hide) { $left += $title }
+    $script:Cfg.hiddenGames = [object[]]$left; Save-Config
+    Update-HiddenGames
+    if ($gm.all.Count) { Update-GameView }
+}
+foreach ($n in 'GcSz_small', 'GcSz_normal', 'GcSz_big') {
+    if ($n -eq "GcSz_$($script:Cfg.gameCardSize)") { $ui[$n].IsChecked = $true }
+    $ui[$n].Add_Checked({
+        try {
+            if ($rar.busy) { return }
+            $script:Cfg.gameCardSize = ([string]$this.Name).Substring(5); Save-Config; Set-GameCardSize
+        } catch { Write-ErrorLog $_ }
+    })
+}
+if (-not ($ui.GcSz_small.IsChecked -or $ui.GcSz_big.IsChecked)) { $ui.GcSz_normal.IsChecked = $true }
+$ui.HiddenGamesList.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] {
+    param($s, $e)
+    try {
+        $nm = [string]$e.OriginalSource.Tag
+        if ($nm) { Set-GameHidden $nm $false; Show-Toast "$nm is back on the Games tab" }
+    } catch { Write-ErrorLog $_ }
+})
+$ui.BtnGamesHidden.Add_Click({ try { $ui.NavSettings.IsChecked = $true; $ui.SettingsSearch.Text = ''; $ui.GamesSetCard.BringIntoView() } catch { Write-ErrorLog $_ } })
+$ui.BtnGamesSetReset.Add_Click({
+    try {
+        $script:Cfg.gameCardSize = $ConfigDefaults.gameCardSize; $script:Cfg.hiddenGames = @(); Save-Config
+        $rar.busy = $true; try { $ui.GcSz_normal.IsChecked = $true } finally { $rar.busy = $false }
+        Set-GameCardSize; Update-HiddenGames
+        if ($gm.all.Count) { Update-GameView }
+        Show-Toast 'Games tab is back to normal' $Gly.Undo
+    } catch { Write-ErrorLog $_ }
+})
+Set-GameCardSize
+Update-HiddenGames
+
+# --- settings search: hides the cards that don't match
+function Add-UiText($node, $acc) {
+    if ($node -is [Windows.Controls.TextBlock]) { [void]$acc.Append(' ').Append($node.Text) }
+    elseif ($node -is [Windows.Controls.ContentControl] -and $node.Content -is [string]) { [void]$acc.Append(' ').Append($node.Content) }
+    if ($node -is [Windows.FrameworkElement] -and $node.ToolTip -is [string]) { [void]$acc.Append(' ').Append($node.ToolTip) }
+    if ($node -is [Windows.DependencyObject]) { foreach ($ch in [Windows.LogicalTreeHelper]::GetChildren($node)) { Add-UiText $ch $acc } }
+}
+function Find-Setting {
+    $q = ([string]$ui.SettingsSearch.Text).Trim().ToLower()
+    $ui.SettingsSearchHint.Visibility = if ($ui.SettingsSearch.Text) { 'Collapsed' } else { 'Visible' }
+    if (-not $rar.cards) {
+        $rar.cards = @(foreach ($el in $ui.SettingsStack.Children) {
+            if ($el -isnot [Windows.Controls.Border]) { continue }
+            $acc = New-Object Text.StringBuilder; [void]$acc.Append([string]$el.Tag); Add-UiText $el $acc
+            @{ El = $el; Text = $acc.ToString().ToLower() }
+        })
+    }
+    $words = @($q -split '\s+' | Where-Object { $_ })
+    $hits = 0
+    foreach ($cd in $rar.cards) {
+        $ok = $true; foreach ($w in $words) { if (-not $cd.Text.Contains($w)) { $ok = $false; break } }
+        $cd.El.Visibility = if ($ok) { 'Visible' } else { 'Collapsed' }
+        if ($ok) { $hits++ }
+    }
+    $ui.SettingsNoMatch.Visibility = if ($words.Count -and -not $hits) { 'Visible' } else { 'Collapsed' }
+    if ($words.Count) { $ui.SettingsPage.ScrollToTop() }
+}
+$ui.SettingsSearch.Add_TextChanged({ try { Find-Setting } catch { Write-ErrorLog $_ } })
+$ui.SettingsSearch.Add_KeyDown({
+    param($s, $e)
+    try {
+        if ($e.Key -eq 'Escape') { $ui.SettingsSearch.Text = ''; $e.Handled = $true }
+        elseif ($e.Key -eq 'Return') { $first = @($rar.cards | Where-Object { $_.El.Visibility -eq 'Visible' })[0]; if ($first) { $first.El.BringIntoView() } }
+    } catch { Write-ErrorLog $_ }
+})
+
+# --- Start menu shortcut, so typing "headroom" in Windows search finds it (no admin needed: it's your own Start menu)
+function Sync-StartMenu {
+    if (-not $env:HEADROOM_EXE -or $env:HEADROOM_SNAPSHOT) { return }
+    $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Headroom.lnk'
+    if ($script:Cfg.startMenu) {
+        $wsh = New-Object -ComObject WScript.Shell
+        if ((Test-Path $lnk) -and $wsh.CreateShortcut($lnk).TargetPath -eq $env:HEADROOM_EXE) { return }
+        $lk = $wsh.CreateShortcut($lnk)
+        $lk.TargetPath = $env:HEADROOM_EXE; $lk.WorkingDirectory = Split-Path $env:HEADROOM_EXE
+        $lk.IconLocation = "$env:HEADROOM_EXE,0"; $lk.Description = 'Make room for your games'
+        $lk.Save()
+    } elseif (Test-Path $lnk) { Remove-Item $lnk -Force }
+}
+if ($env:HEADROOM_EXE) { $ui.SetStartMenu.IsChecked = [bool]$script:Cfg.startMenu } else { $ui.SetStartMenu.Visibility = 'Collapsed' }
+$ui.SetStartMenu.Add_Click({
+    try {
+        $script:Cfg.startMenu = [bool]$ui.SetStartMenu.IsChecked; Save-Config; Sync-StartMenu
+        if ($script:Cfg.startMenu) { Show-Toast 'Type "headroom" in Windows search to find it' } else { Show-Toast 'Removed Headroom from the Start menu' }
+    } catch { Write-ErrorLog $_; Show-Toast "Couldn't change the Start menu" $Gly.Warn }
+})
+try { Sync-StartMenu } catch { Write-ErrorLog $_ }

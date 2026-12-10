@@ -453,9 +453,9 @@
 
     <!-- game card -->
     <DataTemplate x:Key="GameCard">
-      <Border x:Name="card" Width="172" Margin="0,0,14,14" CornerRadius="14" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1" ClipToBounds="True">
+      <Border x:Name="card" Width="{DynamicResource GameCardW}" Margin="0,0,14,14" CornerRadius="14" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1" ClipToBounds="True">
         <StackPanel>
-          <Grid Height="226">
+          <Grid Height="{DynamicResource GameCoverH}">
             <Border CornerRadius="13,13,0,0" Background="{DynamicResource Accent}" Opacity="0.35"/>
             <TextBlock Text="{Binding Initial}" FontSize="56" FontWeight="SemiBold" Foreground="#CCFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             <Border CornerRadius="13,13,0,0" ClipToBounds="True">
@@ -464,6 +464,7 @@
             <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="8" CornerRadius="7" Background="#D90B1020" Padding="7,2">
               <TextBlock Text="{Binding Badge}" FontSize="10.5" FontWeight="SemiBold" Foreground="#C9D1E2"/>
             </Border>
+            <Button x:Name="hideb" Style="{StaticResource Mini}" Tag="{Binding}" CommandParameter="hide" Content="&#xED1A;" ToolTip="Hide from this list" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0" Opacity="0"/>
             <StackPanel x:Name="acts" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,10" Opacity="0">
               <Button Style="{StaticResource Mini}" Tag="{Binding}" CommandParameter="play" Content="&#xE768;" ToolTip="Play" Margin="0,0,6,0"/>
               <Button Style="{StaticResource Mini}" Tag="{Binding}" CommandParameter="folder" Content="&#xE838;" ToolTip="Open install folder" Margin="0,0,6,0"/>
@@ -472,10 +473,10 @@
           </Grid>
           <StackPanel Margin="11,9,11,11">
             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
-            <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
-              <Ellipse Width="7" Height="7" Fill="{Binding Brush}" VerticalAlignment="Center"/>
-              <TextBlock Text="{Binding Sub}" Foreground="{Binding Brush}" FontSize="12" Margin="6,0,0,0" FontWeight="SemiBold"/>
-            </StackPanel>
+            <DockPanel Margin="0,5,0,0">
+              <Ellipse DockPanel.Dock="Left" Width="7" Height="7" Fill="{Binding Brush}" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding Sub}" Foreground="{Binding Brush}" FontSize="12" Margin="6,0,0,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Sub}"/>
+            </DockPanel>
             <TextBlock Text="{Binding Extra}" Foreground="{StaticResource Faint}" FontSize="11.5" Margin="0,3,0,0"/>
           </StackPanel>
         </StackPanel>
@@ -483,6 +484,7 @@
       <DataTemplate.Triggers>
         <Trigger SourceName="card" Property="IsMouseOver" Value="True">
           <Setter TargetName="acts" Property="Opacity" Value="1"/>
+          <Setter TargetName="hideb" Property="Opacity" Value="1"/>
           <Setter TargetName="card" Property="BorderBrush" Value="#3A4870"/>
         </Trigger>
       </DataTemplate.Triggers>
@@ -804,6 +806,38 @@
         </Button.Template>
       </Button>
     </DataTemplate>
+    <!-- one tab in Settings > Tabs (2.5) -->
+    <DataTemplate x:Key="TabRow">
+      <Border CornerRadius="10" Background="#0FFFFFFF" Padding="8,6,12,6" Margin="0,0,0,6">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Button Style="{StaticResource Mini}" Tag="{Binding}" CommandParameter="up" Content="&#xE70E;" ToolTip="Move up (further left in the top bar)" Margin="0,0,6,0"/>
+            <Button Style="{StaticResource Mini}" Tag="{Binding}" CommandParameter="down" Content="&#xE70D;" ToolTip="Move down (further right in the top bar)"/>
+          </StackPanel>
+          <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0,0,0"/>
+          <TextBlock Grid.Column="2" Text="{Binding Badge}" Foreground="{StaticResource Faint}" FontSize="12" VerticalAlignment="Center">
+            <TextBlock.Visibility><Binding Path="HasBadge"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding></TextBlock.Visibility>
+          </TextBlock>
+          <CheckBox Grid.Column="2" Style="{StaticResource Switch}" Tag="{Binding}" CommandParameter="show" IsChecked="{Binding Flag, Mode=OneWay}" ToolTip="Show or hide this tab" VerticalAlignment="Center">
+            <CheckBox.Visibility><Binding Path="HasAction"><Binding.Converter><BooleanToVisibilityConverter/></Binding.Converter></Binding></CheckBox.Visibility>
+          </CheckBox>
+        </Grid>
+      </Border>
+    </DataTemplate>
+    <!-- hidden game chip with a show-again button (2.5) -->
+    <DataTemplate x:Key="HiddenChip">
+      <Border CornerRadius="10" Background="#18203A" BorderBrush="#2A3552" BorderThickness="1" Padding="12,5,6,5" Margin="0,0,8,8">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+          <Button Style="{StaticResource IconBtn}" Content="&#xE7B3;" Tag="{Binding}" Margin="8,0,0,0" ToolTip="Show it again"/>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
   </Window.Resources>
 
   <Grid x:Name="Root">
@@ -844,7 +878,7 @@
         </StackPanel>
 
         <Border Grid.Column="1" VerticalAlignment="Center" CornerRadius="12" Background="#C0101626" BorderBrush="#232D46" BorderThickness="1" Padding="4" WindowChrome.IsHitTestVisibleInChrome="True">
-          <StackPanel Orientation="Horizontal">
+          <StackPanel x:Name="NavBar" Orientation="Horizontal">
             <RadioButton x:Name="NavApps" Style="{StaticResource Nav}" IsChecked="True" Content="Apps"/>
             <RadioButton x:Name="NavGames" Style="{StaticResource Nav}" Content="Games"/>
             <RadioButton x:Name="NavCleanup" Style="{StaticResource Nav}" Content="Cleanup"/>
@@ -1067,9 +1101,16 @@
 
       <!-- SETTINGS PAGE -->
       <ScrollViewer x:Name="SettingsPage" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,4,20">
-        <StackPanel Margin="20,0,16,0" MaxWidth="860">
+        <StackPanel x:Name="SettingsStack" Margin="20,0,16,0" MaxWidth="860">
 
-          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14">
+          <Grid Margin="0,0,0,14">
+            <TextBox x:Name="SettingsSearch" MaxLength="40" Padding="28,0,0,0" ToolTip="Type to find a setting. Enter jumps to the first match, Esc clears"/>
+            <TextBlock Text="&#xE721;" FontFamily="{StaticResource Icons}" FontSize="13" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,0,0,0" IsHitTestVisible="False"/>
+            <TextBlock x:Name="SettingsSearchHint" Text="Search settings, like &quot;tabs&quot;, &quot;overlay&quot; or &quot;theme&quot;" Foreground="{StaticResource Faint}" VerticalAlignment="Center" Margin="40,0,0,0" IsHitTestVisible="False"/>
+          </Grid>
+          <TextBlock x:Name="SettingsNoMatch" Text="No settings match that. Try a different word." Foreground="{StaticResource Muted}" Margin="4,0,0,14" Visibility="Collapsed"/>
+
+          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14" Tag="game boost detect priority cpu power plan optimize automatically always treat these as games add browse">
             <StackPanel>
               <TextBlock Text="Game boost" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold"/>
               <TextBlock Text="What Headroom does by itself when a game is running." Foreground="{StaticResource Muted}" Margin="0,3,0,16"/>
@@ -1116,6 +1157,7 @@
               <ItemsControl x:Name="RunningList" ItemTemplate="{StaticResource AddChip}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               </ItemsControl>
+              <Button x:Name="BtnBoostReset" Style="{StaticResource Link}" Content="Reset these switches to normal" HorizontalAlignment="Left" Margin="0,10,0,0" ToolTip="Puts the four switches back how they started. Your games list stays"/>
             </StackPanel>
           </Border>
 
@@ -1132,7 +1174,7 @@
             </StackPanel>
           </Border>
 
-          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14">
+          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14" Tag="app rules close ask never">
             <StackPanel>
               <TextBlock Text="App rules" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold"/>
               <TextBlock Text="Close = switched on automatically.  Ask me = left open unless you switch it on.  Never = hidden and never touched." Foreground="{StaticResource Muted}" Margin="0,3,0,12" TextWrapping="Wrap"/>
@@ -1156,7 +1198,7 @@
             </StackPanel>
           </Border>
 
-          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,6">
+          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,6" Tag="background tray close minimize start with windows startup start menu search restart reminder settings file">
             <StackPanel>
               <TextBlock Text="Background" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold"/>
               <TextBlock Text="Headroom can only spot games while it's running." Foreground="{StaticResource Muted}" Margin="0,3,0,16"/>
@@ -1178,10 +1220,16 @@
                   <TextBlock Text="At most once a day, and never while you're playing" Foreground="{StaticResource Muted}" FontSize="12"/>
                 </StackPanel>
               </CheckBox>
+              <CheckBox x:Name="SetStartMenu" Style="{StaticResource Switch}" Margin="0,0,0,14">
+                <StackPanel>
+                  <TextBlock Text="Show Headroom in the Start menu" FontWeight="SemiBold"/>
+                  <TextBlock Text="So you can find it by typing &quot;headroom&quot; in Windows search" Foreground="{StaticResource Muted}" FontSize="12"/>
+                </StackPanel>
+              </CheckBox>
               <Button x:Name="BtnOpenFile" Style="{StaticResource Link}" Content="Open the settings file (advanced)" HorizontalAlignment="Left" Margin="0,4,0,0"/>
             </StackPanel>
           </Border>
-          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,8,0,14">
+          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,8,0,14" Tag="look colour color theme code friend font corners round text size bigger animations speed gauges speedometer nickname name greeting tip of the day style">
             <StackPanel>
               <TextBlock Text="Look" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold"/>
               <TextBlock Text="Pick a colour theme, or make your own. Buttons, gauges, switches and the background glow all follow it." Foreground="{StaticResource Muted}" Margin="0,3,0,16" TextWrapping="Wrap"/>
@@ -1314,7 +1362,50 @@
             </StackPanel>
           </Border>
 
-          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14">
+          <Border x:Name="TabsCard" Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14" Tag="tabs tab order move rearrange hide show top bar menu start page open on">
+            <StackPanel>
+              <TextBlock Text="Tabs" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold"/>
+              <TextBlock Text="Move the tabs at the top around, or hide the ones you never use. Settings always stays, so you can get everything back." Foreground="{StaticResource Muted}" Margin="0,3,0,16" TextWrapping="Wrap"/>
+              <ItemsControl x:Name="TabsList" ItemTemplate="{StaticResource TabRow}" Width="400" HorizontalAlignment="Left"/>
+              <TextBlock Text="Open Headroom on" FontWeight="SemiBold" Margin="0,12,0,8"/>
+              <Border CornerRadius="10" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1" Padding="3" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                  <RadioButton x:Name="StPg_apps" GroupName="stpg" Style="{StaticResource Seg}" Content="Apps"/>
+                  <RadioButton x:Name="StPg_games" GroupName="stpg" Style="{StaticResource Seg}" Content="Games"/>
+                  <RadioButton x:Name="StPg_cleanup" GroupName="stpg" Style="{StaticResource Seg}" Content="Cleanup"/>
+                  <RadioButton x:Name="StPg_health" GroupName="stpg" Style="{StaticResource Seg}" Content="PC health"/>
+                  <RadioButton x:Name="StPg_settings" GroupName="stpg" Style="{StaticResource Seg}" Content="Settings"/>
+                  <RadioButton x:Name="StPg_danger" GroupName="stpg" Style="{StaticResource Seg}" Content="Danger zone"/>
+                </StackPanel>
+              </Border>
+              <Button x:Name="BtnTabsReset" Style="{StaticResource Link}" Content="Reset the tabs to normal" HorizontalAlignment="Left" Margin="0,14,0,0"/>
+            </StackPanel>
+          </Border>
+
+          <Border x:Name="GamesSetCard" Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14" Tag="games tab card size cover small big hidden hide show again library">
+            <StackPanel>
+              <TextBlock Text="Games tab" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold"/>
+              <TextBlock Text="How your games look on the Games tab, and which ones you've hidden from it." Foreground="{StaticResource Muted}" Margin="0,3,0,16" TextWrapping="Wrap"/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                <TextBlock Text="Card size" FontWeight="SemiBold" VerticalAlignment="Center" Width="110"/>
+                <Border CornerRadius="10" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1" Padding="3">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="GcSz_small" GroupName="gcsz" Style="{StaticResource Seg}" Content="Compact" ToolTip="Smaller cards, more games on screen"/>
+                    <RadioButton x:Name="GcSz_normal" GroupName="gcsz" Style="{StaticResource Seg}" Content="Normal"/>
+                    <RadioButton x:Name="GcSz_big" GroupName="gcsz" Style="{StaticResource Seg}" Content="Big covers" ToolTip="Bigger cards so the cover art shows off"/>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+              <TextBlock Text="Hidden games" FontWeight="SemiBold" Margin="0,0,0,10"/>
+              <ItemsControl x:Name="HiddenGamesList" ItemTemplate="{StaticResource HiddenChip}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+              <TextBlock x:Name="HiddenGamesEmpty" Text="Nothing hidden. On the Games tab, point at a game and click the eye in its corner to hide it." Foreground="{StaticResource Faint}" TextWrapping="Wrap"/>
+              <Button x:Name="BtnGamesSetReset" Style="{StaticResource Link}" Content="Reset the Games tab (normal cards, show every game)" HorizontalAlignment="Left" Margin="0,14,0,0"/>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14" Tag="overlay fps hud corner ctrl shift h in game readout">
             <StackPanel>
               <TextBlock Text="In-game overlay" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold"/>
               <TextBlock Text="A small CPU, RAM and GPU readout in the corner of your screen. Press Ctrl+Shift+H any time to show or hide it." Foreground="{StaticResource Muted}" Margin="0,3,0,16" TextWrapping="Wrap"/>
@@ -1336,10 +1427,11 @@
                 </Border>
                 <Button x:Name="BtnOverlayTest" Style="{StaticResource Ghost}" Content="Show / hide now" Padding="14,7" Margin="14,0,0,0"/>
               </StackPanel>
+              <Button x:Name="BtnOverlayReset" Style="{StaticResource Link}" Content="Reset the overlay to normal" HorizontalAlignment="Left" Margin="0,14,0,0"/>
             </StackPanel>
           </Border>
 
-          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14">
+          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14" Tag="help tour whats new changelog">
             <StackPanel>
               <TextBlock Text="Help" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold"/>
               <TextBlock Text="New here, or missed what changed in the last update? Take the tour again or read what's new." Foreground="{StaticResource Muted}" Margin="0,3,0,16" TextWrapping="Wrap"/>
@@ -1350,7 +1442,7 @@
             </StackPanel>
           </Border>
 
-          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,6">
+          <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,6" Tag="about version update check">
             <StackPanel>
               <TextBlock Text="About and updates" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold"/>
               <TextBlock x:Name="AboutVersion" Text="Headroom" Foreground="{StaticResource Muted}" Margin="0,3,0,16"/>
@@ -1420,6 +1512,7 @@
                 </Border>
               </StackPanel>
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="BtnGamesHidden" Style="{StaticResource Link}" Content="" VerticalAlignment="Center" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="See or bring back the games you hid"/>
                 <TextBox x:Name="GameSearch" Width="200" ToolTip="Search your games"/>
                 <Button x:Name="BtnGamesScan" Style="{StaticResource Ghost}" Padding="12,7" Margin="8,0,0,0">
                   <StackPanel Orientation="Horizontal">

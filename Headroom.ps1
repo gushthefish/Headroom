@@ -1231,7 +1231,7 @@ function Show-Headroom([bool]$startHidden) {
         $fs = [IO.File]::Create((Join-Path $env:HEADROOM_SNAPSHOT "$name.png")); $enc.Save($fs); $fs.Close()
     }
     function Start-SnapshotTest {
-        $script:SnapStep = 0
+        $script:SnapStep = if ($env:HEADROOM_SNAPFROM) { [int]$env:HEADROOM_SNAPFROM } else { 0 }
         $snapTimer = New-Object Windows.Threading.DispatcherTimer
         $snapTimer.Interval = [TimeSpan]::FromMilliseconds(1300)
         $snapTimer.Add_Tick({
@@ -1266,6 +1266,10 @@ function Show-Headroom([bool]$startHidden) {
                             "listed=$($largeCol.Count) protected=$($bad.Count) scanned=$($cl.sync.scanned) top=$(@($largeCol | Select-Object -First 5 | ForEach-Object { $_.Path }) -join ' | ')" | Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'protect-check.txt')
                         }
                     }
+                    68 { $ui.NavSettings.IsChecked = $true; $ui.SettingsPage.ScrollToEnd(); $up.manual = $false; Complete-UpdateCheck ([pscustomobject]@{ Ok = $true; Tag = 'v9.9.9'; Name = 'Test'; Notes = "## Headroom 9.9 - Test`n`n- **Bold item**: first line`n- Second line"; Page = 'https://github.com'; Url = 'https://github.com'; Size = 1; Digest = '' }) }
+                    69 { Save-Snap 'update' }
+                    70 { $ui.UpdateOverlay.Visibility = 'Collapsed' }
+                    71 { Save-Snap 'update-about' }
                     { $_ -ge 58 -and $_ -le 61 } { }
                     { $_ -ge 22 -and $_ -le 55 } { }
                     default { $this.Stop(); Exit-Headroom }

@@ -1006,11 +1006,12 @@ function Complete-UpdateCheck($r) {
     }
     if (-not (Test-Newer $r.Tag)) { $ui.UpdateStatus.Text = "You're up to date ($AppVersion)."; if ($up.manual) { Show-Toast "Headroom is up to date" $Gly.Check }; return }
     $ui.UpdateStatus.Text = "Version $($r.Tag -replace '^v', '') is available."
+    $ui.BtnCheckUpdate.Content = 'Update now'
     if (-not $up.manual -and $script:Cfg.skipVersion -eq $r.Tag) { return }
     $up.info = $r
     $ui.UpdTitle.Text = "Headroom $($r.Tag -replace '^v', '') is here"
     $ui.UpdSub.Text = "You have $AppVersion. What's new:"
-    $ui.UpdNotes.Text = if ($r.Notes) { ($r.Notes -replace '(?m)^#+\s*', '' -replace '\*\*', '' -replace '(?m)^[-*]\s+', [string][char]0x2022 + '  ').Trim() } else { 'Bug fixes and improvements.' }
+    $ui.UpdNotes.Text = if ($r.Notes) { ($r.Notes -replace '(?m)^#+\s*', '' -replace '\*\*', '' -replace '(?m)^[-*]\s+', ([string][char]0x2022 + '  ')).Trim() } else { 'Bug fixes and improvements.' }
     $ui.UpdProgress.Visibility = 'Collapsed'; $ui.BtnUpdNow.IsEnabled = $true; $ui.BtnUpdLater.IsEnabled = $true
     if (-not $r.Url) { $ui.BtnUpdNow.Content = 'Open download page' } else { $ui.BtnUpdNow.Content = 'Update now' }
     $ui.UpdateOverlay.Visibility = 'Visible'

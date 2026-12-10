@@ -1217,7 +1217,12 @@ $UpdateCheckScript = {
     try {
         $r = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'Headroom-Updater'; Accept = 'application/vnd.github+json' } -TimeoutSec 20
         $asset = @($r.assets | Where-Object { $_.name -eq 'Headroom.exe' })[0]
-        [pscustomobject]@{ Ok = $true; Tag = $r.tag_name; Name = $r.name; Notes = $r.body; Page = $r.html_url; Url = $asset.browser_download_url; Size = [long]$asset.size; Digest = $asset.digest }
+        # Release notes must stay empty (Headroom 2.1 crashes on them), so the real notes live in whats-new.txt next to the source of that version.
+        $notes = $r.body
+        if (-not $notes) {
+            try { $notes = [string](Invoke-WebRequest "https://raw.githubusercontent.com/$repo/$($r.tag_name)/whats-new.txt" -Headers @{ 'User-Agent' = 'Headroom-Updater' } -UseBasicParsing -TimeoutSec 10).Content } catch { $notes = '' }
+        }
+        [pscustomobject]@{ Ok = $true; Tag = $r.tag_name; Name = $r.name; Notes = $notes; Page = $r.html_url; Url = $asset.browser_download_url; Size = [long]$asset.size; Digest = $asset.digest }
     } catch {
         $code = 0; try { $code = [int]$_.Exception.Response.StatusCode } catch {}
         [pscustomobject]@{ Ok = $false; NoRelease = ($code -eq 404); Error = $_.Exception.Message }
@@ -1245,6 +1250,31 @@ $ui.AboutVersion.Text = if ($isExe) { "Headroom $AppVersion  -  updates come fro
 $ui.SetAutoUpdate.IsChecked = [bool]$script:Cfg.autoUpdate
 $ui.SetAutoUpdate.Add_Click({ $script:Cfg.autoUpdate = [bool]$ui.SetAutoUpdate.IsChecked; Save-Config })
 
+# Shows simple notes text: "# Heading" lines in bold, "- " lines as bullets, **words** in bold.
+function Set-NotesText($tb, [string]$text) {
+    $tb.Inlines.Clear()
+    $white = New-Brush '#F1F4FA'
+    $first = $true
+    foreach ($raw in (($text -replace "`r", '') -split "`n")) {
+        $line = $raw.Trim()
+        if (-not $line) { continue }
+        if (-not $first) { $tb.Inlines.Add((New-Object Windows.Documents.LineBreak)); $tb.Inlines.Add((New-Object Windows.Documents.LineBreak)) }
+        $first = $false
+        if ($line -match '^#+\s*(.+)$') {
+            $run = New-Object Windows.Documents.Run(($Matches[1] -replace '\*\*', ''))
+            $run.FontWeight = [Windows.FontWeights]::SemiBold; $run.Foreground = $white; $run.FontSize = 14.5
+            $tb.Inlines.Add($run); continue
+        }
+        if ($line -match '^[-*]\s+(.+)$') { $line = $Matches[1]; $tb.Inlines.Add((New-Object Windows.Documents.Run(([string][char]0x2022 + '  ')))) }
+        $parts = [regex]::Split($line, '\*\*')
+        for ($i = 0; $i -lt $parts.Count; $i++) {
+            if (-not $parts[$i]) { continue }
+            $run = New-Object Windows.Documents.Run($parts[$i])
+            if ($i % 2) { $run.FontWeight = [Windows.FontWeights]::SemiBold; $run.Foreground = $white }
+            $tb.Inlines.Add($run)
+        }
+    }
+}
 function Test-Newer([string]$tag) {
     try { return ([version](($tag -replace '^[vV]', '') -replace '[^0-9.].*$', '')) -gt ([version]$AppVersion) } catch { return $false }
 }
@@ -1267,9 +1297,9 @@ function Complete-UpdateCheck($r) {
     $ui.BtnCheckUpdate.Content = 'Update now'
     if (-not $up.manual -and $script:Cfg.skipVersion -eq $r.Tag) { return }
     $up.info = $r
-    $ui.UpdTitle.Text = "Headroom $($r.Tag -replace '^v', '') is here"
-    $ui.UpdSub.Text = "You have $AppVersion. What's new:"
-    $ui.UpdNotes.Text = if ($r.Notes) { ($r.Notes -replace '(?m)^#+\s*', '' -replace '\*\*', '' -replace '(?m)^[-*]\s+', ([string][char]0x2022 + '  ')).Trim() } else { 'Bug fixes and improvements.' }
+    $ui.UpdTitle.Text = if ([string]$r.Name -match '^Headroom .+ - .+$') { [string]$r.Name } else { "Headroom $($r.Tag -replace '^v', '') is here" }
+    $ui.UpdSub.Text = "Version $($r.Tag -replace '^v', '') is ready (you have $AppVersion). Here's what's in it:"
+    Set-NotesText $ui.UpdNotes $(if ([string]$r.Notes -match '\S') { [string]$r.Notes } else { 'Bug fixes and improvements.' })
     $ui.UpdProgress.Visibility = 'Collapsed'; $ui.BtnUpdNow.IsEnabled = $true; $ui.BtnUpdLater.IsEnabled = $true
     if (-not $r.Url) { $ui.BtnUpdNow.Content = 'Open download page' } else { $ui.BtnUpdNow.Content = 'Update now' }
     $ui.UpdateOverlay.Visibility = 'Visible'
@@ -1595,6 +1625,10 @@ if (-not $env:HEADROOM_SNAPSHOT) { $restartTimer.Start() }
 # ================================================================== what's new
 # Newest first. Keys are full versions; the card title uses major.minor plus the update's name.
 $Changelog = [ordered]@{
+    '2.4.1' = @{ Name = 'Fresh Paint'; Notes = @(
+        'When an update is ready, Headroom now shows what''s in it instead of just saying "Bug fixes and improvements".'
+        'Update notes have headings and bold bits, so they''re quicker to read.'
+    ) }
     '2.4.0' = @{ Name = 'Fresh Paint'; Notes = @(
         'Theme maker: pick 3 colours and make your own theme. Headroom changes as you pick, so you see it straight away. Find it in Settings > Look.'
         'Theme codes: copy a short code for any theme and send it to a friend. They paste it in Settings > Look to get the same colours.'

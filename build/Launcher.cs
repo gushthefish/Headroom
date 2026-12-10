@@ -12,8 +12,8 @@ using System.Management.Automation.Runspaces;
 [assembly: AssemblyTitle("Headroom")]
 [assembly: AssemblyProduct("Headroom")]
 [assembly: AssemblyDescription("Frees up memory and CPU, and boosts your games")]
-[assembly: AssemblyVersion("2.4.0.0")]
-[assembly: AssemblyFileVersion("2.4.0.0")]
+[assembly: AssemblyVersion("2.4.1.0")]
+[assembly: AssemblyFileVersion("2.4.1.0")]
 
 static class Program
 {

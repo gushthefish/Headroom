@@ -1,0 +1,3 @@
+# Update notes that actually tell you stuff
+- **No more "bug fixes" every time.** When a new version is ready, this box now shows what's in it, like you're reading right now.
+- **Easier to skim.** Notes get headings and bold bits, so you can see the big stuff at a glance.

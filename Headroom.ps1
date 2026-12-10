@@ -1332,7 +1332,7 @@ function Show-Headroom([bool]$startHidden) {
                             "listed=$($largeCol.Count) protected=$($bad.Count) scanned=$($cl.sync.scanned) top=$(@($largeCol | Select-Object -First 5 | ForEach-Object { $_.Path }) -join ' | ')" | Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'protect-check.txt')
                         }
                     }
-                    68 { $ui.NavSettings.IsChecked = $true; $ui.SettingsPage.ScrollToEnd(); $up.manual = $false; Complete-UpdateCheck ([pscustomobject]@{ Ok = $true; Tag = 'v9.9.9'; Name = 'Test'; Notes = "## Headroom 9.9 - Test`n`n- **Bold item**: first line`n- Second line"; Page = 'https://github.com'; Url = 'https://github.com'; Size = 1; Digest = '' }) }
+                    68 { $ui.NavSettings.IsChecked = $true; $ui.SettingsPage.ScrollToEnd(); $up.manual = $false; Complete-UpdateCheck ([pscustomobject]@{ Ok = $true; Tag = 'v9.9.9'; Name = 'Headroom 9.9 - Test Drive'; Notes = ([IO.File]::ReadAllText((Join-Path $Here 'whats-new.txt')) + "`r`n`r`n# Small fixes`r`n- Plain bullet with no bold, long enough to wrap onto a second line in the card so we can see how it looks."); Page = 'https://github.com'; Url = 'https://github.com'; Size = 1; Digest = '' }) }
                     69 { Save-Snap 'update' }
                     70 { $ui.UpdateOverlay.Visibility = 'Collapsed' }
                     71 { Save-Snap 'update-about' }

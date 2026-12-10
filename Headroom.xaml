@@ -1958,7 +1958,7 @@
           <TextBlock x:Name="UpdTitle" Text="A new version is available" FontFamily="{StaticResource Display}" FontSize="23" FontWeight="SemiBold" Margin="0,18,0,0"/>
           <TextBlock x:Name="UpdSub" Foreground="{StaticResource Muted}" Margin="0,5,0,12"/>
           <Border CornerRadius="12" Background="#0E1424" BorderBrush="#232D46" BorderThickness="1" Padding="14,10">
-            <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer MaxHeight="250" VerticalScrollBarVisibility="Auto">
               <TextBlock x:Name="UpdNotes" TextWrapping="Wrap" Foreground="#C9D1E2" LineHeight="19"/>
             </ScrollViewer>
           </Border>

@@ -603,8 +603,18 @@
       </RadioButton>
     </DataTemplate>
 
-    <!-- drive usage -->
-    <DataTemplate x:Key="DriveRow">
+    <ControlTemplate x:Key="SlotDot" TargetType="RadioButton">
+      <Grid Width="40" Height="40">
+        <Ellipse x:Name="ring" Stroke="Transparent" StrokeThickness="2"/>
+        <Ellipse Margin="5" Fill="{TemplateBinding Background}"/>
+      </Grid>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsChecked" Value="True"><Setter TargetName="ring" Property="Stroke" Value="White"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ring" Property="Stroke" Value="#8A94AA"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- drive usage -->    <DataTemplate x:Key="DriveRow">
       <StackPanel Width="250" Margin="0,0,26,0">
         <StackPanel Orientation="Horizontal">
           <TextBlock Text="&#xEDA2;" FontFamily="{StaticResource Icons}" FontSize="14" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
@@ -870,7 +880,7 @@
           <StackPanel Orientation="Horizontal">
             <StackPanel>
               <Grid Width="132" Height="132">
-                <Ellipse Stroke="#1A2236" StrokeThickness="11"/>
+                <Path x:Name="RamTrack" Stroke="#1A2236" StrokeThickness="11" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                 <Path x:Name="RamArc" StrokeThickness="11" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                   <TextBlock x:Name="RamPct" Text="0%" FontFamily="{StaticResource Display}" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center"/>
@@ -881,7 +891,7 @@
             </StackPanel>
             <StackPanel Margin="26,0,0,0">
               <Grid Width="132" Height="132">
-                <Ellipse Stroke="#1A2236" StrokeThickness="11"/>
+                <Path x:Name="CpuTrack" Stroke="#1A2236" StrokeThickness="11" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                 <Path x:Name="CpuArc" StrokeThickness="11" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                   <TextBlock x:Name="CpuPct" Text="0%" FontFamily="{StaticResource Display}" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center"/>
@@ -897,7 +907,9 @@
         <Border Grid.Column="1" Style="{StaticResource Card}" Padding="26,20" Margin="0,0,14,0">
           <Grid>
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-              <TextBlock x:Name="HeroTitle" Text="Scanning..." FontFamily="{StaticResource Display}" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+              <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center">
+                <TextBlock x:Name="HeroTitle" Text="Scanning..." FontFamily="{StaticResource Display}" FontSize="26" FontWeight="SemiBold"/>
+              </Viewbox>
               <TextBlock x:Name="HeroSub" Text=" " Foreground="{StaticResource Muted}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="340" Margin="0,6,0,20"/>
               <Button x:Name="BtnOptimize" Style="{StaticResource Primary}" Width="250" Height="56" HorizontalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
@@ -1172,10 +1184,120 @@
           <Border Style="{StaticResource Card}" Padding="26,22" Margin="0,8,0,14">
             <StackPanel>
               <TextBlock Text="Look" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold"/>
-              <TextBlock Text="Pick an accent colour. Buttons, gauges, switches and the background glow all follow it." Foreground="{StaticResource Muted}" Margin="0,3,0,16"/>
+              <TextBlock Text="Pick a colour theme, or make your own. Buttons, gauges, switches and the background glow all follow it." Foreground="{StaticResource Muted}" Margin="0,3,0,16" TextWrapping="Wrap"/>
               <ItemsControl x:Name="ThemesList" ItemTemplate="{StaticResource ThemeSwatch}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               </ItemsControl>
+              <WrapPanel Margin="0,8,0,0">
+                <Button x:Name="BtnThemeMake" Style="{StaticResource Ghost}" Content="Make your own" Padding="14,7" Margin="0,0,10,8"/>
+                <Button x:Name="BtnThemeEdit" Style="{StaticResource Ghost}" Content="Edit this theme" Padding="14,7" Margin="0,0,10,8" Visibility="Collapsed"/>
+                <Button x:Name="BtnThemeDelete" Style="{StaticResource Ghost}" Content="Delete it" Padding="14,7" Margin="0,0,10,8" Visibility="Collapsed"/>
+                <Button x:Name="BtnThemeCopy" Style="{StaticResource Ghost}" Content="Copy theme code" Padding="14,7" Margin="0,0,10,8" ToolTip="Copies a short code your friends can paste into their Headroom"/>
+              </WrapPanel>
+              <TextBlock Text="Got a theme code from a friend? Paste it here." Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,8"/>
+              <StackPanel Orientation="Horizontal">
+                <TextBox x:Name="ThemeCodeBox" Width="300" MaxLength="80" ToolTip="A theme code looks like HR-Sunset-FBBF24-F97316-F43F5E"/>
+                <Button x:Name="BtnThemeAdd" Style="{StaticResource Ghost}" Content="Add theme" Padding="16,7" Margin="8,0,0,0"/>
+              </StackPanel>
+
+              <!-- theme maker -->
+              <Border x:Name="ThemeMaker" Visibility="Collapsed" Margin="0,16,0,0" Padding="20,18" CornerRadius="14" Background="#0E1422" BorderBrush="#232D46" BorderThickness="1">
+                <StackPanel>
+                  <TextBlock x:Name="ThemeMakerTitle" Text="Make your own theme" FontFamily="{StaticResource Display}" FontSize="16" FontWeight="SemiBold"/>
+                  <TextBlock Text="A theme is 3 colours that blend into each other. Click a circle, then pick a colour for it. Headroom changes as you go, so you can see how it looks." Foreground="{StaticResource Muted}" FontSize="12" Margin="0,3,0,14" TextWrapping="Wrap"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                    <TextBlock Text="Name" FontWeight="SemiBold" VerticalAlignment="Center" Width="60"/>
+                    <TextBox x:Name="ThemeName" Width="200" MaxLength="16" ToolTip="Your theme's name"/>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                    <TextBlock Text="Colours" FontWeight="SemiBold" VerticalAlignment="Center" Width="60"/>
+                    <RadioButton x:Name="ThemeSlot1" GroupName="tslot" Tag="0" Cursor="Hand" Margin="0,0,6,0" IsChecked="True" ToolTip="First colour" Template="{StaticResource SlotDot}"/>
+                    <RadioButton x:Name="ThemeSlot2" GroupName="tslot" Tag="1" Cursor="Hand" Margin="0,0,6,0" ToolTip="Middle colour" Template="{StaticResource SlotDot}"/>
+                    <RadioButton x:Name="ThemeSlot3" GroupName="tslot" Tag="2" Cursor="Hand" Margin="0,0,14,0" ToolTip="Last colour" Template="{StaticResource SlotDot}"/>
+                    <Border x:Name="ThemePreview" Width="150" Height="14" CornerRadius="7" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <TextBlock Text="#" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBox x:Name="ThemeHex" Width="90" MaxLength="6" ToolTip="Type a colour code, like FF8800"/>
+                  </StackPanel>
+                  <ItemsControl x:Name="ThemePalette" Margin="60,0,0,10">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Width="420" HorizontalAlignment="Left"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Button Tag="{Binding}" Cursor="Hand" Margin="0,0,6,6" ToolTip="{Binding Title}">
+                          <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                              <Grid Width="26" Height="26">
+                                <Ellipse x:Name="ring" Stroke="Transparent" StrokeThickness="2"/>
+                                <Ellipse Margin="3" Fill="{Binding Brush}"/>
+                              </Grid>
+                              <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ring" Property="Stroke" Value="White"/></Trigger>
+                              </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                          </Button.Template>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel Orientation="Horizontal" Margin="60,4,0,0">
+                    <Button x:Name="BtnThemeSave" Style="{StaticResource Primary}" Content="Save theme" Padding="18,8" FontSize="13" Margin="0,0,10,0"/>
+                    <Button x:Name="BtnThemeShuffle" Style="{StaticResource Ghost}" Content="Surprise me" Padding="14,7" Margin="0,0,10,0" ToolTip="Picks 3 random colours that go well together"/>
+                    <Button x:Name="BtnThemeCancel" Style="{StaticResource Ghost}" Content="Cancel" Padding="14,7"/>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <Border Height="1" Background="{StaticResource Line}" Margin="0,18,0,16"/>
+              <TextBlock Text="Style" FontWeight="SemiBold"/>
+              <TextBlock Text="Changes show up straight away." Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,12"/>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                <TextBlock Text="Corners" VerticalAlignment="Center"/>
+                <Border Grid.Column="1" CornerRadius="10" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1" Padding="3" HorizontalAlignment="Left" Margin="0,0,0,10">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="LkCr_square" GroupName="lkcr" Style="{StaticResource Seg}" Content="Square"/>
+                    <RadioButton x:Name="LkCr_slight" GroupName="lkcr" Style="{StaticResource Seg}" Content="Slight"/>
+                    <RadioButton x:Name="LkCr_normal" GroupName="lkcr" Style="{StaticResource Seg}" Content="Normal"/>
+                    <RadioButton x:Name="LkCr_round" GroupName="lkcr" Style="{StaticResource Seg}" Content="Extra round"/>
+                  </StackPanel>
+                </Border>
+                <TextBlock Grid.Row="1" Text="Text size" VerticalAlignment="Center"/>
+                <Border Grid.Row="1" Grid.Column="1" CornerRadius="10" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1" Padding="3" HorizontalAlignment="Left" Margin="0,0,0,10">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="LkTx_small" GroupName="lktx" Style="{StaticResource Seg}" Content="Small"/>
+                    <RadioButton x:Name="LkTx_normal" GroupName="lktx" Style="{StaticResource Seg}" Content="Normal"/>
+                    <RadioButton x:Name="LkTx_large" GroupName="lktx" Style="{StaticResource Seg}" Content="Large"/>
+                    <RadioButton x:Name="LkTx_larger" GroupName="lktx" Style="{StaticResource Seg}" Content="Larger"/>
+                  </StackPanel>
+                </Border>
+                <TextBlock Grid.Row="2" Text="Font" VerticalAlignment="Center"/>
+                <Border Grid.Row="2" Grid.Column="1" CornerRadius="10" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1" Padding="3" HorizontalAlignment="Left" Margin="0,0,0,10">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="LkFn_clean" GroupName="lkfn" Style="{StaticResource Seg}" Content="Clean" FontFamily="Segoe UI Variable Text, Segoe UI"/>
+                    <RadioButton x:Name="LkFn_sporty" GroupName="lkfn" Style="{StaticResource Seg}" Content="Sporty" FontFamily="Bahnschrift, Segoe UI"/>
+                    <RadioButton x:Name="LkFn_techy" GroupName="lkfn" Style="{StaticResource Seg}" Content="Techy" FontFamily="Cascadia Mono, Consolas, Segoe UI"/>
+                    <RadioButton x:Name="LkFn_comic" GroupName="lkfn" Style="{StaticResource Seg}" Content="Comic" FontFamily="Comic Sans MS, Segoe UI"/>
+                  </StackPanel>
+                </Border>
+                <TextBlock Grid.Row="3" Text="Animations" VerticalAlignment="Center"/>
+                <Border Grid.Row="3" Grid.Column="1" CornerRadius="10" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1" Padding="3" HorizontalAlignment="Left" Margin="0,0,0,10">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="LkAn_off" GroupName="lkan" Style="{StaticResource Seg}" Content="Off"/>
+                    <RadioButton x:Name="LkAn_calm" GroupName="lkan" Style="{StaticResource Seg}" Content="Calm"/>
+                    <RadioButton x:Name="LkAn_normal" GroupName="lkan" Style="{StaticResource Seg}" Content="Normal"/>
+                    <RadioButton x:Name="LkAn_snappy" GroupName="lkan" Style="{StaticResource Seg}" Content="Snappy"/>
+                  </StackPanel>
+                </Border>
+                <TextBlock Grid.Row="4" Text="Gauges" VerticalAlignment="Center"/>
+                <Border Grid.Row="4" Grid.Column="1" CornerRadius="10" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1" Padding="3" HorizontalAlignment="Left" Margin="0,0,0,10">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="LkGa_ring" GroupName="lkga" Style="{StaticResource Seg}" Content="Ring"/>
+                    <RadioButton x:Name="LkGa_thin" GroupName="lkga" Style="{StaticResource Seg}" Content="Thin ring"/>
+                    <RadioButton x:Name="LkGa_dial" GroupName="lkga" Style="{StaticResource Seg}" Content="Speedometer"/>
+                  </StackPanel>
+                </Border>
+              </Grid>
+              <Button x:Name="BtnLookReset" Style="{StaticResource Link}" Content="Reset the style to normal" HorizontalAlignment="Left" Margin="0,2,0,0"/>
               <Border Height="1" Background="{StaticResource Line}" Margin="0,16,0,16"/>
               <TextBlock Text="Your nickname" FontWeight="SemiBold"/>
               <TextBlock Text="Headroom greets you with it and puts it on your Share my PC picture. Leave it empty for no greeting. It stays on this PC." Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,10" TextWrapping="Wrap"/>

@@ -31,7 +31,7 @@ function Format-Ago($when) {
 
 function Open-Thing([string]$target) { try { Start-Process $target } catch { Write-ErrorLog $_; Show-Toast "Couldn't open that" $Gly.Warn } }
 
-# ================================================================== accent themes
+# ================================================================== colour themes + theme maker (2.4 Fresh Paint)
 $Themes = [ordered]@{
     aurora  = @('Aurora',  '#22D3EE', '#7C6CF6', '#C084FC')
     ember   = @('Ember',   '#FBBF24', '#F97316', '#F43F5E')
@@ -43,6 +43,11 @@ $Themes = [ordered]@{
     mint    = @('Mint',    '#A7F3D0', '#2DD4BF', '#0EA5E9')
     mono    = @('Mono',    '#F8FAFC', '#94A3B8', '#475569')
 }
+$BuiltInThemes = @($Themes.Keys)
+$MaxCustomThemes = 12
+foreach ($ct in @($script:Cfg.customThemes)) {
+    if ($ct -and $ct.key -and @($ct.colors).Count -eq 3) { $Themes[[string]$ct.key] = @([string]$ct.name, [string]$ct.colors[0], [string]$ct.colors[1], [string]$ct.colors[2]) }
+}
 function New-ThemeBrush($t) {
     $stops = New-Object Windows.Media.GradientStopCollection
     $stops.Add((New-Object Windows.Media.GradientStop(([Windows.Media.ColorConverter]::ConvertFromString($t[1])), 0)))
@@ -51,25 +56,251 @@ function New-ThemeBrush($t) {
     $br = New-Object Windows.Media.LinearGradientBrush($stops, (New-Object Windows.Point(0, 0)), (New-Object Windows.Point(1, 1)))
     $br.Freeze(); $br
 }
-function Set-Theme([string]$key) {
-    if (-not $Themes.Contains($key)) { $key = 'aurora' }
-    $t = $Themes[$key]
+function Set-ThemeColors($t) {
     $win.Resources['Accent'] = (New-ThemeBrush $t).PSObject.BaseObject
     $ui.Aurora1.Fill = New-Brush $t[1]; $ui.Aurora2.Fill = New-Brush $t[2]; $ui.Aurora3.Fill = New-Brush $t[3]
     $C.GaugeOk = New-Gradient $t[1] $t[2]
     if ($script:OverlayWin) { $script:OverlayWin.Resources['Accent'] = $win.Resources['Accent'].PSObject.BaseObject }
-    try { Update-Gauges } catch {}
+    try { Set-Arc $ui.RamArc $st.ram; Set-Arc $ui.CpuArc $st.cpu; Update-Gauges } catch {}
 }
+function Set-Theme([string]$key) {
+    if (-not $Themes.Contains($key)) { $key = 'aurora' }
+    Set-ThemeColors $Themes[$key]
+    Update-ThemeButtons
+}
+$pnt = @{ open = $false; edit = $null; cols = @('#22D3EE', '#7C6CF6', '#C084FC'); slot = 0; busy = $false }
 $themeItems = & $NewCol
-foreach ($k in $Themes.Keys) { $themeItems.Add((New-Item2 @{ Title = $Themes[$k][0]; Key = $k; Brush = (New-ThemeBrush $Themes[$k]); Selected = ($k -eq $script:Cfg.accent) })) }
+function Update-ThemeList {
+    $themeItems.Clear()
+    foreach ($k in $Themes.Keys) { $themeItems.Add((New-Item2 @{ Title = $Themes[$k][0]; Key = $k; Brush = (New-ThemeBrush $Themes[$k]); Selected = ($k -eq $script:Cfg.accent) })) }
+}
+function Update-ThemeButtons {
+    $mine = ($BuiltInThemes -notcontains [string]$script:Cfg.accent) -and $Themes.Contains([string]$script:Cfg.accent)
+    $vis = if ($mine -and -not $pnt.open) { 'Visible' } else { 'Collapsed' }
+    $ui.BtnThemeEdit.Visibility = $vis; $ui.BtnThemeDelete.Visibility = $vis
+    $ui.BtnThemeMake.Visibility = if ($pnt.open) { 'Collapsed' } else { 'Visible' }
+}
+Update-ThemeList
 $ui.ThemesList.ItemsSource = $themeItems
 $ui.ThemesList.AddHandler([Windows.Controls.Primitives.ToggleButton]::CheckedEvent, [Windows.RoutedEventHandler] {
     param($s, $e)
     try {
         $it = $e.OriginalSource.Tag
-        if ($it -and $it.Key -and $script:Cfg.accent -ne $it.Key) { $script:Cfg.accent = $it.Key; Save-Config; Set-Theme $it.Key }
+        # also fires when the list is (re)drawn and the current theme gets its tick back: ignore that
+        if ($pnt.busy -or -not $it -or -not $it.Key -or $script:Cfg.accent -eq $it.Key) { return }
+        if ($pnt.open) { Close-ThemeMaker }
+        $script:Cfg.accent = $it.Key; Save-Config
+        Set-Theme $it.Key
     } catch { Write-ErrorLog $_ }
 })
+
+# --- theme codes: HR-Name-RRGGBB-RRGGBB-RRGGBB
+function Get-ThemeCode([string]$key) {
+    $t = $Themes[$key]
+    $nm = (([string]$t[0]) -replace '[^A-Za-z0-9 ]', '').Trim() -replace ' +', '_'
+    $parts = @('HR', $nm) + @($t[1], $t[2], $t[3] | ForEach-Object { $_.TrimStart('#').ToUpper() })
+    $parts -join '-'
+}
+function Read-ThemeCode([string]$code) {
+    $m = [regex]::Match(([string]$code).Trim(), '^HR-(.*?)-?([0-9A-F]{6})-([0-9A-F]{6})-([0-9A-F]{6})$', 'IgnoreCase')
+    if (-not $m.Success) { return $null }
+    $nm = (($m.Groups[1].Value -replace '_', ' ') -replace '[^A-Za-z0-9 ]', '').Trim()
+    if ($nm.Length -gt 16) { $nm = $nm.Substring(0, 16).Trim() }
+    if (-not $nm) { $nm = "Friend's theme" }
+    @($nm, ('#' + $m.Groups[2].Value.ToUpper()), ('#' + $m.Groups[3].Value.ToUpper()), ('#' + $m.Groups[4].Value.ToUpper()))
+}
+function Find-ThemeByColors($t) {
+    $want = (@($t[1], $t[2], $t[3]) -join '').ToUpper()
+    foreach ($k in $Themes.Keys) { if ((@($Themes[$k][1], $Themes[$k][2], $Themes[$k][3]) -join '').ToUpper() -eq $want) { return $k } }
+    $null
+}
+function Save-CustomTheme([string]$key, $t) {
+    $list = @($script:Cfg.customThemes | Where-Object { $_ -and $_.key -ne $key })
+    $list += [pscustomobject]@{ key = $key; name = $t[0]; colors = @($t[1], $t[2], $t[3]) }
+    $order = @($Themes.Keys)
+    $script:Cfg.customThemes = [object[]]@($list | Sort-Object { $order.IndexOf([string]$_.key) })
+    $script:Cfg.accent = $key
+    Save-Config
+}
+function Add-Theme($t) {
+    $same = Find-ThemeByColors $t
+    if ($same) { $script:Cfg.accent = $same; Save-Config; Update-ThemeList; Set-Theme $same; Show-Toast "You already have that one: $($Themes[$same][0])"; return }
+    if (@($Themes.Keys | Where-Object { $BuiltInThemes -notcontains $_ }).Count -ge $MaxCustomThemes) { Show-Toast "You have $MaxCustomThemes themes of your own. Delete one first" $Gly.Warn; return }
+    $n = 1; while ($Themes.Contains("my$n")) { $n++ }
+    $Themes["my$n"] = $t
+    Save-CustomTheme "my$n" $t
+    Update-ThemeList; Set-Theme "my$n"
+}
+
+# --- colour helpers
+function ConvertTo-HexColor([double]$h, [double]$s, [double]$l) {
+    $h = (($h % 360) + 360) % 360
+    $q = if ($l -lt 0.5) { $l * (1 + $s) } else { $l + $s - $l * $s }; $p = 2 * $l - $q
+    $out = '#'
+    foreach ($off in 120, 0, -120) {
+        $tt = (($h + $off) / 360) % 1; if ($tt -lt 0) { $tt += 1 }
+        $v = if ($tt -lt 1 / 6) { $p + ($q - $p) * 6 * $tt } elseif ($tt -lt 0.5) { $q } elseif ($tt -lt 2 / 3) { $p + ($q - $p) * (2 / 3 - $tt) * 6 } else { $p }
+        $out += '{0:X2}' -f [int][math]::Round([math]::Max(0, [math]::Min(1, $v)) * 255)
+    }
+    $out
+}
+$PaletteColors = @(
+    'F87171', 'EF4444', 'B91C1C', 'FB923C', 'F97316', 'C2410C', 'FCD34D', 'F59E0B', 'FDE047', 'EAB308', 'A3E635', '65A30D', '4ADE80',
+    '16A34A', '34D399', '059669', '2DD4BF', '0D9488', '22D3EE', '0891B2', '38BDF8', '0284C7', '60A5FA', '2563EB', '818CF8', '4F46E5',
+    'A78BFA', '7C3AED', 'C084FC', '9333EA', 'E879F9', 'C026D3', 'F472B6', 'DB2777', 'FB7185', 'E11D48', 'F8FAFC', '94A3B8', '475569'
+)
+$paletteItems = & $NewCol
+foreach ($hx in $PaletteColors) { $paletteItems.Add((New-Item2 @{ Title = "#$hx"; Brush = (New-Brush "#$hx") })) }
+$ui.ThemePalette.ItemsSource = $paletteItems
+
+# --- theme maker
+function Update-ThemeMaker([bool]$hexToo = $true) {
+    $pnt.busy = $true
+    try {
+        $t = @($ui.ThemeName.Text) + $pnt.cols
+        $ui.ThemeSlot1.Background = New-Brush $pnt.cols[0]; $ui.ThemeSlot2.Background = New-Brush $pnt.cols[1]; $ui.ThemeSlot3.Background = New-Brush $pnt.cols[2]
+        $ui.ThemePreview.Background = New-ThemeBrush $t
+        if ($hexToo) { $ui.ThemeHex.Text = $pnt.cols[$pnt.slot].TrimStart('#') }
+        Set-ThemeColors $t
+    } finally { $pnt.busy = $false }
+}
+function Open-ThemeMaker([string]$editKey) {
+    $src = if ($editKey) { $Themes[$editKey] } elseif ($Themes.Contains([string]$script:Cfg.accent)) { $Themes[[string]$script:Cfg.accent] } else { $Themes.aurora }
+    $pnt.edit = if ($editKey) { $editKey } else { $null }
+    $pnt.cols = @($src[1], $src[2], $src[3]); $pnt.slot = 0; $pnt.open = $true
+    $ui.ThemeName.Text = if ($editKey) { $src[0] } else { $n = 1; while (@($Themes.Values | Where-Object { $_[0] -eq "My theme $n" }).Count) { $n++ }; "My theme $n" }
+    $ui.ThemeMakerTitle.Text = if ($editKey) { "Edit $($src[0])" } else { 'Make your own theme' }
+    $ui.ThemeSlot1.IsChecked = $true
+    $ui.ThemeMaker.Visibility = 'Visible'
+    Update-ThemeMaker; Update-ThemeButtons
+    $win.UpdateLayout(); $ui.ThemeMaker.BringIntoView()
+}
+function Close-ThemeMaker {
+    $pnt.open = $false; $pnt.edit = $null
+    $ui.ThemeMaker.Visibility = 'Collapsed'
+    Update-ThemeButtons
+}
+$ui.BtnThemeMake.Add_Click({ try { Open-ThemeMaker $null } catch { Write-ErrorLog $_ } })
+$ui.BtnThemeEdit.Add_Click({ try { Open-ThemeMaker ([string]$script:Cfg.accent) } catch { Write-ErrorLog $_ } })
+$ui.BtnThemeCancel.Add_Click({ try { Close-ThemeMaker; Set-Theme $script:Cfg.accent } catch { Write-ErrorLog $_ } })
+$ui.BtnThemeSave.Add_Click({
+    try {
+        $nm = ($ui.ThemeName.Text -replace '[^A-Za-z0-9 ]', '').Trim()
+        if (-not $nm) { $nm = 'My theme' }
+        $t = @($nm) + $pnt.cols
+        if ($pnt.edit -and $Themes.Contains($pnt.edit)) {
+            $Themes[$pnt.edit] = $t; Save-CustomTheme $pnt.edit $t
+            Close-ThemeMaker; Update-ThemeList; Set-Theme $script:Cfg.accent
+            Show-Toast "Saved $nm"
+        } else {
+            $same = Find-ThemeByColors $t
+            Close-ThemeMaker
+            if ($same) { $script:Cfg.accent = $same; Save-Config; Update-ThemeList; Set-Theme $same; Show-Toast "That's the same as $($Themes[$same][0]), so Headroom picked it"; return }
+            Add-Theme $t
+            if ($Themes.Contains([string]$script:Cfg.accent) -and $Themes[[string]$script:Cfg.accent][0] -eq $nm) { Show-Toast "Saved $nm. Copy its theme code to share it" }
+        }
+    } catch { Write-ErrorLog $_ }
+})
+$ui.BtnThemeShuffle.Add_Click({
+    try {
+        $rnd = New-Object Random
+        $h = $rnd.Next(0, 360); $step = $rnd.Next(25, 60) * $(if ($rnd.Next(2)) { 1 } else { -1 })
+        $sat = 0.7 + $rnd.NextDouble() * 0.25
+        $pnt.cols = @((ConvertTo-HexColor $h $sat 0.72), (ConvertTo-HexColor ($h + $step) $sat 0.58), (ConvertTo-HexColor ($h + 2 * $step) $sat 0.52))
+        Update-ThemeMaker
+    } catch { Write-ErrorLog $_ }
+})
+foreach ($n in 'ThemeSlot1', 'ThemeSlot2', 'ThemeSlot3') {
+    $ui[$n].Add_Checked({ try { $pnt.slot = [int]$this.Tag; if ($pnt.open) { Update-ThemeMaker } } catch { Write-ErrorLog $_ } })
+}
+$ui.ThemePalette.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] {
+    param($s, $e)
+    try {
+        $it = $e.OriginalSource.Tag
+        if ($it -and $it.Title) { $pnt.cols[$pnt.slot] = [string]$it.Title; Update-ThemeMaker }
+    } catch { Write-ErrorLog $_ }
+})
+$ui.ThemeHex.Add_TextChanged({
+    try {
+        if ($pnt.busy -or -not $pnt.open) { return }
+        $hx = $ui.ThemeHex.Text.Trim().TrimStart('#')
+        if ($hx -match '^[0-9A-Fa-f]{6}$') { $pnt.cols[$pnt.slot] = '#' + $hx.ToUpper(); Update-ThemeMaker $false }
+    } catch { Write-ErrorLog $_ }
+})
+$ui.ThemeName.Add_TextChanged({ try { if ($pnt.open -and -not $pnt.busy) { $ui.ThemeMakerTitle.Text = if ($pnt.edit) { "Edit $($ui.ThemeName.Text)" } else { 'Make your own theme' } } } catch { Write-ErrorLog $_ } })
+$ui.BtnThemeDelete.Add_Click({
+    try {
+        $key = [string]$script:Cfg.accent
+        if ($BuiltInThemes -contains $key -or -not $Themes.Contains($key)) { return }
+        $nm = $Themes[$key][0]
+        $Themes.Remove($key)
+        $script:Cfg.customThemes = [object[]]@($script:Cfg.customThemes | Where-Object { $_ -and $_.key -ne $key })
+        $script:Cfg.accent = 'aurora'; Save-Config
+        Update-ThemeList; Set-Theme 'aurora'
+        Show-Toast "Deleted $nm. Copy a theme code first if you want it back later" $Gly.Undo
+    } catch { Write-ErrorLog $_ }
+})
+$ui.BtnThemeCopy.Add_Click({
+    try {
+        $key = if ($Themes.Contains([string]$script:Cfg.accent)) { [string]$script:Cfg.accent } else { 'aurora' }
+        $code = Get-ThemeCode $key
+        [Windows.Clipboard]::SetText($code)
+        Show-Toast "Copied $code - paste it to a friend"
+    } catch { Write-ErrorLog $_; Show-Toast "Couldn't copy the code" $Gly.Warn }
+})
+$ui.BtnThemeAdd.Add_Click({
+    try {
+        $t = Read-ThemeCode $ui.ThemeCodeBox.Text
+        if (-not $t) { Show-Toast "That doesn't look like a theme code. It starts with HR-" $Gly.Warn; return }
+        $ui.ThemeCodeBox.Text = ''
+        if ($pnt.open) { Close-ThemeMaker }
+        $before = @($Themes.Keys).Count
+        Add-Theme $t
+        if (@($Themes.Keys).Count -gt $before) { Show-Toast "Added $($t[0]) to your themes" }
+    } catch { Write-ErrorLog $_ }
+})
+
+# --- style: corners, text size, font, animations, gauges
+$LookKeys = @{ LkCr = 'corners'; LkTx = 'textSize'; LkFn = 'font'; LkAn = 'animSpeed'; LkGa = 'gaugeStyle' }
+function Set-Look {
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    $cf = $LookCorners[[string]$script:Cfg.corners]; if ($null -eq $cf) { $cf = 1.0 }
+    foreach ($k in @($script:LookCR.Keys)) {
+        $nums = @(([string]$script:LookCR[$k] -split ',') | ForEach-Object { [double]::Parse($_, $inv) * $cf })
+        $win.Resources[$k] = if ($nums.Count -eq 4) { [Windows.CornerRadius]::new($nums[0], $nums[1], $nums[2], $nums[3]) } else { [Windows.CornerRadius]::new($nums[0]) }
+    }
+    $sf = $LookText[[string]$script:Cfg.textSize]; if ($null -eq $sf) { $sf = 1.0 }
+    foreach ($k in @($script:LookFS.Keys)) { $win.Resources[$k] = [double]([double]::Parse([string]$script:LookFS[$k], $inv) * $sf) }
+    $ff = $LookFonts[[string]$script:Cfg.font]; if (-not $ff) { $ff = $LookFonts.clean }
+    $win.FontFamily = [Windows.Media.FontFamily]::new($ff[0])
+    $win.Resources['Display'] = [Windows.Media.FontFamily]::new($ff[1])
+    Set-GaugeTracks
+}
+function Update-LookButtons {
+    $pnt.busy = $true
+    try { foreach ($n in @($ui.Keys)) { if ($n -match '^(Lk\w\w)_(\w+)$') { $ui[$n].IsChecked = ([string]$script:Cfg.($LookKeys[$Matches[1]]) -eq $Matches[2]) } } }
+    finally { $pnt.busy = $false }
+}
+foreach ($n in @($ui.Keys)) {
+    if ($n -notmatch '^Lk\w\w_\w+$') { continue }
+    $ui[$n].Add_Checked({
+        try {
+            if ($pnt.busy) { return }
+            $bits = ([string]$this.Name) -split '_', 2
+            $script:Cfg.($LookKeys[$bits[0]]) = $bits[1]; Save-Config; Set-Look
+            if ($bits[0] -eq 'LkAn') { Show-Toast 'Animation speed changed. Switches catch up next time Headroom starts' }
+        } catch { Write-ErrorLog $_ }
+    })
+}
+$ui.BtnLookReset.Add_Click({
+    try {
+        foreach ($k in $LookKeys.Values) { $script:Cfg.$k = $ConfigDefaults[$k] }
+        Save-Config; Update-LookButtons; Set-Look
+        Show-Toast 'Style is back to normal'
+    } catch { Write-ErrorLog $_ }
+})
+Update-LookButtons
+Set-Look
 Set-Theme $script:Cfg.accent
 
 # ================================================================== play history (for games launchers don't track)
@@ -1364,6 +1595,13 @@ if (-not $env:HEADROOM_SNAPSHOT) { $restartTimer.Start() }
 # ================================================================== what's new
 # Newest first. Keys are full versions; the card title uses major.minor plus the update's name.
 $Changelog = [ordered]@{
+    '2.4.0' = @{ Name = 'Fresh Paint'; Notes = @(
+        'Theme maker: pick 3 colours and make your own theme. Headroom changes as you pick, so you see it straight away. Find it in Settings > Look.'
+        'Theme codes: copy a short code for any theme and send it to a friend. They paste it in Settings > Look to get the same colours.'
+        'Corners: make everything square, slightly round, normal or extra round.'
+        'Text size and font: four text sizes, and four fonts - Clean, Sporty, Techy and Comic.'
+        'Animation speed (Off, Calm, Normal or Snappy) and three gauge styles: Ring, Thin ring and Speedometer.'
+    ) }
     '2.3.0' = @{ Name = 'Show & Tell'; Notes = @(
         'Share my PC: a picture of your processor, graphics card, memory, health score and ping, ready to paste in Discord. Find it on the PC health page.'
         'Benchmark score: a 15-second speed test of your processor and memory. Your score goes on the Share my PC picture so you can compare with friends.'
@@ -1590,7 +1828,7 @@ $TourSteps = @(
     @{ T = 'NavGames'; G = 0xE7FC; Title = 'Your games'; Body = 'Every game installed from Steam, Epic, Xbox and more, grouped by disk. See which ones you haven''t played in ages and how much space they take.' }
     @{ T = 'NavCleanup'; G = 0xE74D; Title = 'Cleanup'; Body = 'Get disk space back from junk files, huge forgotten files and duplicate copies. Files you delete go to the Recycle Bin first.' }
     @{ T = 'NavHealth'; G = 0xE95E; Title = 'PC health'; Body = 'Checks the settings that slow games down and tests your ping. Share my PC makes a picture of your specs and benchmark score for your friends.' }
-    @{ T = 'NavSettings'; G = 0xE713; Title = 'Make it yours'; Body = 'Pick a colour, set your nickname and choose what Headroom does by itself when a game starts.' }
+    @{ T = 'NavSettings'; G = 0xE713; Title = 'Make it yours'; Body = 'Pick or make a colour theme, change corners, fonts and text size, set your nickname and choose what Headroom does by itself when a game starts.' }
     @{ T = 'NavDanger'; G = 0xE7BA; Title = 'Danger zone'; Body = 'Removes Windows apps you never use. You hold the button to confirm, so nothing happens by accident.' }
     @{ T = $null; G = 0xE7F4; Hot = $true; Title = 'In-game overlay'; Body = 'Press these keys in a game to show or hide a small CPU, RAM and GPU readout in the corner of your screen.' }
     @{ T = 'BtnClose'; G = 0xE8BB; Title = 'Closing keeps it running'; Body = 'The X sends Headroom to the tray next to the clock, where it keeps watching for games. Right-click the tray icon to quit.' }

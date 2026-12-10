@@ -46,6 +46,7 @@ $ConfigDefaults = [ordered]@{
     autoUpdate = $true; lastUpdateCheck = ''; skipVersion = ''
     restartReminder = $true; lastRestartRemind = ''; lastSeenVersion = ''; tourDone = $false
     nickname = ''; showTips = $true; benchScore = 0; benchParts = ''; benchDate = ''
+    customThemes = @(); corners = 'normal'; textSize = 'normal'; font = 'clean'; animSpeed = 'normal'; gaugeStyle = 'ring'
 }
 
 # ================================================================== danger zone (bloatware)
@@ -121,6 +122,48 @@ function Save-Config {
     $c = $script:Cfg
     foreach ($k in 'games', 'alwaysKeep', 'alwaysClose', 'reopenedDuringGame', 'autoRestarts') { $c.$k = [object[]]@($c.$k | Where-Object { $_ } | Sort-Object -Unique) }
     $c | ConvertTo-Json -Depth 6 | Set-Content -Path $ConfigPath -Encoding UTF8
+}
+
+# ================================================================== look (2.4 Fresh Paint)
+# Corner sizes and text sizes in Headroom.xaml become named resources, so Settings > Look can change them live.
+$LookCorners = [ordered]@{ square = 0.0; slight = 0.5; normal = 1.0; round = 1.6 }
+$LookText    = [ordered]@{ small = 0.92; normal = 1.0; large = 1.1; larger = 1.2 }
+$LookAnim    = [ordered]@{ off = 0.0; calm = 1.6; normal = 1.0; snappy = 0.55 }
+$LookFonts   = [ordered]@{
+    clean  = @('Segoe UI Variable Text, Segoe UI', 'Segoe UI Variable Display, Segoe UI')
+    sporty = @('Bahnschrift, Segoe UI', 'Bahnschrift SemiBold, Bahnschrift, Segoe UI')
+    techy  = @('Cascadia Mono, Consolas, Segoe UI', 'Cascadia Mono, Consolas, Segoe UI')
+    comic  = @('Comic Sans MS, Segoe UI', 'Comic Sans MS, Segoe UI')
+}
+$script:LookCR = [ordered]@{}; $script:LookFS = [ordered]@{}
+function Get-AnimFactor { $f = $LookAnim[[string]$script:Cfg.animSpeed]; if ($null -eq $f) { 1.0 } else { [double]$f } }
+function ConvertTo-LookXaml([string]$text) {
+    $crEval = [Text.RegularExpressions.MatchEvaluator] {
+        param($m)
+        $v = $m.Groups[2].Value
+        if ($v -match '^[0.,]+$') { return $m.Value }
+        $k = 'CR_' + ($v -replace '[.,]', '_'); $script:LookCR[$k] = $v
+        $m.Groups[1].Value + '"{DynamicResource ' + $k + '}"'
+    }
+    $fsEval = [Text.RegularExpressions.MatchEvaluator] {
+        param($m)
+        $v = $m.Groups[2].Value
+        $k = 'FS_' + ($v -replace '\.', '_'); $script:LookFS[$k] = $v
+        $m.Groups[1].Value + '"{DynamicResource ' + $k + '}"'
+    }
+    $text = [regex]::Replace($text, '(\sCornerRadius=)"([\d.,]+)"', $crEval)
+    $text = [regex]::Replace($text, '(Property="CornerRadius" Value=)"([\d.,]+)"', $crEval)
+    $text = [regex]::Replace($text, '(\sFontSize=)"([\d.]+)"', $fsEval)
+    $text = [regex]::Replace($text, '(Property="FontSize" Value=)"([\d.]+)"', $fsEval)
+    $text = $text.Replace('{StaticResource Display}', '{DynamicResource Display}')
+    # switch knobs: storyboards in templates can't follow live changes, so their speed is set as the window loads
+    $ms = [int](180 * (Get-AnimFactor))
+    $text = $text.Replace('Duration="0:0:0.18"', ('Duration="0:0:{0}"' -f ([TimeSpan]::FromMilliseconds($ms).TotalSeconds.ToString([Globalization.CultureInfo]::InvariantCulture))))
+    $res = New-Object Text.StringBuilder
+    foreach ($k in $script:LookCR.Keys) { [void]$res.Append("`r`n    <CornerRadius x:Key=""$k"">$($script:LookCR[$k])</CornerRadius>") }
+    foreach ($k in $script:LookFS.Keys) { [void]$res.Append("`r`n    <sys:Double x:Key=""$k"">$($script:LookFS[$k])</sys:Double>") }
+    $text = ([regex]'<Window\.Resources>').Replace($text, '<Window.Resources>' + $res.ToString(), 1)
+    ([regex]'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"').Replace($text, 'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:sys="clr-namespace:System;assembly=mscorlib"', 1)
 }
 
 function Set-Memory([string]$name, [string]$choice) {
@@ -484,6 +527,7 @@ function Show-Headroom([bool]$startHidden) {
     Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms, System.Drawing, Microsoft.VisualBasic
 
     $xaml = Get-Content (Join-Path $Here 'Headroom.xaml') -Raw
+    $xaml = ConvertTo-LookXaml $xaml
     $win = [Windows.Markup.XamlReader]::Parse($xaml)
     $ui = @{}
     foreach ($m in [regex]::Matches($xaml, 'x:Name="([^"]+)"')) { $el = $win.FindName($m.Groups[1].Value); if ($el) { $ui[$m.Groups[1].Value] = $el } }
@@ -529,24 +573,44 @@ function Show-Headroom([bool]$startHidden) {
              ram = 0.0; cpu = 0.0; ramT = 0.0; cpuT = 0.0; quiet = (New-Object System.Collections.ArrayList); boosted = @{}; gameName = $null }
 
     # ---------------------------------------------------------- gauges
+    # gauge styles: ring (thick circle), thin (thin circle), dial (speedometer, open at the bottom)
+    function Get-GaugeShape {
+        switch ([string]$script:Cfg.gaugeStyle) {
+            'thin' { @{ Start = -90.0; Span = 360.0; Width = 5.0; R = 63.5 } }
+            'dial' { @{ Start = 135.0; Span = 270.0; Width = 11.0; R = 60.5 } }
+            default { @{ Start = -90.0; Span = 360.0; Width = 11.0; R = 60.5 } }
+        }
+    }
+    function New-ArcGeometry([double]$r, [double]$a0, [double]$sweep) {
+        $cx = 66.0; $cy = 66.0
+        $r0 = $a0 * [math]::PI / 180; $r1 = ($a0 + $sweep) * [math]::PI / 180
+        $fig = New-Object Windows.Media.PathFigure
+        $fig.StartPoint = New-Object Windows.Point(($cx + $r * [math]::Cos($r0)), ($cy + $r * [math]::Sin($r0)))
+        $seg = New-Object Windows.Media.ArcSegment((New-Object Windows.Point(($cx + $r * [math]::Cos($r1)), ($cy + $r * [math]::Sin($r1)))), (New-Object Windows.Size($r, $r)), 0, ($sweep -gt 180), ([Windows.Media.SweepDirection]::Clockwise), $true)
+        [void]$fig.Segments.Add($seg)
+        $geo = New-Object Windows.Media.PathGeometry; [void]$geo.Figures.Add($fig); $geo
+    }
     function Set-Arc($path, [double]$pct) {
         $pct = [math]::Max(0.05, [math]::Min(99.95, $pct))
-        $r = 60.5; $cx = 66.0; $cy = 66.0
-        $ang = $pct / 100 * 360
-        $rad = ($ang - 90) * [math]::PI / 180
-        $fig = New-Object Windows.Media.PathFigure
-        $fig.StartPoint = New-Object Windows.Point($cx, ($cy - $r))
-        $seg = New-Object Windows.Media.ArcSegment((New-Object Windows.Point(($cx + $r * [math]::Cos($rad)), ($cy + $r * [math]::Sin($rad)))), (New-Object Windows.Size($r, $r)), 0, ($ang -gt 180), ([Windows.Media.SweepDirection]::Clockwise), $true)
-        [void]$fig.Segments.Add($seg)
-        $geo = New-Object Windows.Media.PathGeometry; [void]$geo.Figures.Add($fig)
-        $path.Data = $geo
+        $gs = Get-GaugeShape
+        $path.Data = New-ArcGeometry $gs.R $gs.Start ($pct / 100 * $gs.Span)
+        $path.StrokeThickness = $gs.Width
         $path.Stroke = if ($pct -lt 70) { $C.GaugeOk } elseif ($pct -lt 88) { $C.GaugeMid } else { $C.GaugeHigh }
+    }
+    function Set-GaugeTracks {
+        $gs = Get-GaugeShape
+        foreach ($t in $ui.RamTrack, $ui.CpuTrack) {
+            $t.Data = if ($gs.Span -ge 360) { New-Object Windows.Media.EllipseGeometry((New-Object Windows.Point(66, 66)), $gs.R, $gs.R) } else { New-ArcGeometry $gs.R $gs.Start $gs.Span }
+            $t.StrokeThickness = $gs.Width
+        }
+        Set-Arc $ui.RamArc $st.ram; Set-Arc $ui.CpuArc $st.cpu
     }
     $animTimer = New-Object Windows.Threading.DispatcherTimer
     $animTimer.Interval = [TimeSpan]::FromMilliseconds(16)
     $animTimer.Add_Tick({
         try {
-            $st.ram += ($st.ramT - $st.ram) * 0.14; $st.cpu += ($st.cpuT - $st.cpu) * 0.14
+            $af = Get-AnimFactor; $k = if ($af -le 0) { 1.0 } else { [math]::Min(1.0, 0.14 / $af) }
+            $st.ram += ($st.ramT - $st.ram) * $k; $st.cpu += ($st.cpuT - $st.cpu) * $k
             if ([math]::Abs($st.ramT - $st.ram) -lt 0.15 -and [math]::Abs($st.cpuT - $st.cpu) -lt 0.15) { $st.ram = $st.ramT; $st.cpu = $st.cpuT; $animTimer.Stop() }
             Set-Arc $ui.RamArc $st.ram; Set-Arc $ui.CpuArc $st.cpu
             $ui.RamPct.Text = '{0:0}%' -f $st.ram; $ui.CpuPct.Text = '{0:0}%' -f $st.cpu
@@ -574,7 +638,7 @@ function Show-Headroom([bool]$startHidden) {
     $toastTimer = New-Object Windows.Threading.DispatcherTimer
     $toastTimer.Interval = [TimeSpan]::FromSeconds(3.4)
     function Move-Toast([double]$to, [double]$y) {
-        $d = New-Object Windows.Duration([TimeSpan]::FromMilliseconds(240))
+        $d = New-Object Windows.Duration([TimeSpan]::FromMilliseconds(240 * (Get-AnimFactor)))
         $ease = New-Object Windows.Media.Animation.CubicEase; $ease.EasingMode = 'EaseOut'
         $a = New-Object Windows.Media.Animation.DoubleAnimation($to, $d); $a.EasingFunction = $ease
         $b = New-Object Windows.Media.Animation.DoubleAnimation($y, $d); $b.EasingFunction = $ease
@@ -595,7 +659,7 @@ function Show-Headroom([bool]$startHidden) {
     $count = @{ from = 0.0; to = 0.0; t = 0 }
     $countTimer.Add_Tick({
         $count.t++
-        $p = [math]::Min(1, $count.t / 24.0); $e = 1 - [math]::Pow(1 - $p, 3)
+        $p = [math]::Min(1, $count.t / [math]::Max(0.5, 24.0 * (Get-AnimFactor))); $e = 1 - [math]::Pow(1 - $p, 3)
         $ui.HeroTitle.Text = 'Freed ' + (Format-Size ($count.from + ($count.to - $count.from) * $e))
         if ($p -ge 1) { $countTimer.Stop() }
     })
@@ -707,7 +771,7 @@ function Show-Headroom([bool]$startHidden) {
         $ui.AskReasons.ItemsSource = $reasons
         $ui.AskStats.Text = "It's using {0} of memory and {1}% CPU." -f (Format-Size $row.RamMB), $row.Cpu
         $ui.AskOverlay.Opacity = 0; $ui.AskOverlay.Visibility = 'Visible'
-        $ui.AskOverlay.BeginAnimation([Windows.UIElement]::OpacityProperty, (New-Object Windows.Media.Animation.DoubleAnimation(1, (New-Object Windows.Duration([TimeSpan]::FromMilliseconds(160))))))
+        $ui.AskOverlay.BeginAnimation([Windows.UIElement]::OpacityProperty, (New-Object Windows.Media.Animation.DoubleAnimation(1, (New-Object Windows.Duration([TimeSpan]::FromMilliseconds(160 * (Get-AnimFactor)))))))
     }
     function Close-Ask([string]$answer) {
         $row = $st.askRow; $ui.AskOverlay.Visibility = 'Collapsed'; $st.askRow = $null
@@ -1256,7 +1320,7 @@ function Show-Headroom([bool]$startHidden) {
                     57 { Save-Snap 'games2'; $lastGrp = @($gameCol)[-1]; if ($lastGrp) { $ui.GameSearch.Text = @($lastGrp.Data)[0].Title } }
                     58 { Save-Snap 'games-search'; "groups=$(@($gameCol | ForEach-Object { $_.Title + ' (' + @($_.Data).Count + ')' }) -join ' | ')" | Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'games-groups.txt'); $ui.GameSearch.Text = ''; $ui.NavHealth.IsChecked = $true }
                     62 { Save-Snap 'health2'; Invoke-RestartReminder $true }
-                    63 { Save-Snap 'restart'; Show-News '2.3.0' $true }
+                    63 { Save-Snap 'restart'; Show-News '2.4.0' $true }
                     64 { Save-Snap 'whatsnew'; $ui.NewsOverlay.Visibility = 'Collapsed'; $ui.NavSettings.IsChecked = $true; $ui.SetRestartRemind.BringIntoView() }
                     65 { Save-Snap 'settings-restart'; $ui.BtnWhatsNew.BringIntoView() }
                     66 { Save-Snap 'settings-help'; $ui.NavCleanup.IsChecked = $true; $ui.TabLarge.IsChecked = $true; $ui.Min250.IsChecked = $true; $cl.folder = "$env:SystemDrive\"; Show-CleanTab 'large'; $script:SnapWait = 0; Start-FileScan }
@@ -1284,6 +1348,19 @@ function Show-Headroom([bool]$startHidden) {
                     91 { $ui.SetShowTips.BringIntoView() }
                     92 { Save-Snap 'settings-you'; $ui.BtnTourAgain.BringIntoView() }
                     93 { Save-Snap 'settings-help2' }
+                    94 { $ui.NavSettings.IsChecked = $true; Open-ThemeMaker $null }
+                    95 { Save-Snap 'look-maker'; $ui.ThemeHex.Text = 'FF0080'; $ui.ThemeName.Text = 'Pinky'; $ui.BtnThemeSave.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+                    96 { Save-Snap 'look-saved'; $ui.ThemeCodeBox.Text = 'hr-Sun_set!-FB7185-FDBA74-FDE047'; $ui.BtnThemeAdd.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+                    97 {
+                        Save-Snap 'look-added'
+                        "accent=$($script:Cfg.accent) custom=$(@($script:Cfg.customThemes | ForEach-Object { $_.key + ':' + $_.name + ':' + ($_.colors -join ',') }) -join ' | ') code=$(Get-ThemeCode $script:Cfg.accent) aurora=$(Get-ThemeCode 'aurora') bad=$([bool](Read-ThemeCode 'hello'))" | Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'themes.txt')
+                        $ui.LkCr_square.IsChecked = $true; $ui.LkTx_large.IsChecked = $true; $ui.LkFn_sporty.IsChecked = $true; $ui.LkGa_dial.IsChecked = $true
+                    }
+                    98 { Save-Snap 'look-style'; $ui.NavApps.IsChecked = $true }
+                    99 { Save-Snap 'apps-style'; $ui.LkCr_round.IsChecked = $true; $ui.LkTx_larger.IsChecked = $true; $ui.LkFn_techy.IsChecked = $true; $ui.LkGa_thin.IsChecked = $true; $ui.LkAn_off.IsChecked = $true }
+                    100 { Save-Snap 'apps-style2'; $ui.LkFn_comic.IsChecked = $true; $ui.LkTx_small.IsChecked = $true; $ui.NavSettings.IsChecked = $true; $ui.ThemesList.BringIntoView() }
+                    101 { Save-Snap 'look-style2'; $ui.BtnThemeDelete.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))); $ui.BtnLookReset.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+                    102 { Save-Snap 'look-reset'; "after: accent=$($script:Cfg.accent) custom=$(@($script:Cfg.customThemes).Count) corners=$($script:Cfg.corners) font=$($script:Cfg.font) anim=$($script:Cfg.animSpeed)" | Add-Content (Join-Path $env:HEADROOM_SNAPSHOT 'themes.txt') }
                     { $_ -ge 59 -and $_ -le 61 } { }
                     { $_ -ge 22 -and $_ -le 55 } { }
                     default { $this.Stop(); Exit-Headroom }

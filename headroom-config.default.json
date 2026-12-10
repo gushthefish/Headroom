@@ -1,0 +1,421 @@
+﻿{
+    "_help":  "Edit these from Headroom\u0027s Settings page. type: suggest = switched on to close; ask = left open, Headroom asks if you switch it on; keep = never shown or closed. launch = optional command used to reopen the app quietly.",
+    "games":  [
+                  "MonsterHunterWilds",
+                  "RobloxPlayerBeta"
+              ],
+    "autoDetectGames":  true,
+    "boostGames":  true,
+    "gamePowerPlan":  true,
+    "autoOptimizeOnGame":  false,
+    "optimizeUsesPowerPlan":  false,
+    "closeToTray":  true,
+    "alwaysKeep":  [
+
+                   ],
+    "alwaysClose":  [
+
+                    ],
+    "reopenedDuringGame":  [
+
+                           ],
+    "apps":  [
+                 {
+                     "name":  "Discord",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "Voice chat and messages",
+                     "processes":  [
+                                       "Discord",
+                                       "DiscordPTB"
+                                   ],
+                     "launch":  "\"%LOCALAPPDATA%\\Discord\\Update.exe\" --processStart Discord.exe --process-start-args \"--start-minimized\""
+                 },
+                 {
+                     "name":  "Discord Canary",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "Voice chat and messages (test version)",
+                     "processes":  [
+                                       "DiscordCanary"
+                                   ]
+                 },
+                 {
+                     "name":  "Spotify",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "Music while you play",
+                     "processes":  [
+                                       "Spotify"
+                                   ]
+                 },
+                 {
+                     "name":  "Opera GX",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "Browser - guides, wikis or videos open?",
+                     "processes":  [
+                                       "opera",
+                                       "browser_assistant",
+                                       "opera_crashreporter",
+                                       "opera_gx_splash"
+                                   ]
+                 },
+                 {
+                     "name":  "Firefox",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "Browser - guides, wikis or videos open?",
+                     "processes":  [
+                                       "firefox"
+                                   ]
+                 },
+                 {
+                     "name":  "Chrome",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "Browser - guides, wikis or videos open?",
+                     "processes":  [
+                                       "chrome"
+                                   ]
+                 },
+                 {
+                     "name":  "Microsoft Edge",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "Browser - guides, wikis or videos open?",
+                     "processes":  [
+                                       "msedge"
+                                   ]
+                 },
+                 {
+                     "name":  "Medal",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "Records clips of your gameplay",
+                     "processes":  [
+                                       "Medal",
+                                       "MedalEncoder"
+                                   ]
+                 },
+                 {
+                     "name":  "OBS Studio",
+                     "type":  "ask",
+                     "relaunch":  false,
+                     "why":  "Recording or streaming",
+                     "processes":  [
+                                       "obs64",
+                                       "obs"
+                                   ]
+                 },
+                 {
+                     "name":  "Overwolf",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "Runs in-game overlays and apps",
+                     "processes":  [
+                                       "Overwolf",
+                                       "OverwolfBrowser",
+                                       "OverwolfHelper",
+                                       "OverwolfHelper64"
+                                   ]
+                 },
+                 {
+                     "name":  "Voicemod",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "Changes your mic voice",
+                     "processes":  [
+                                       "VoicemodDesktop",
+                                       "Voicemod",
+                                       "VoicemodV3"
+                                   ]
+                 },
+                 {
+                     "name":  "PrivadoVPN",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "VPN - closing it changes your connection",
+                     "processes":  [
+                                       "PrivadoVPN"
+                                   ]
+                 },
+                 {
+                     "name":  "Proton VPN",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "VPN - closing it changes your connection",
+                     "processes":  [
+                                       "ProtonVPN",
+                                       "ProtonVPN.Client",
+                                       "ProtonVPN.Launcher"
+                                   ]
+                 },
+                 {
+                     "name":  "Radmin VPN",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "VPN for LAN games with friends",
+                     "processes":  [
+                                       "RvRvpnGui"
+                                   ]
+                 },
+                 {
+                     "name":  "Unified Remote",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "Lets your phone control the PC",
+                     "processes":  [
+                                       "RemoteServerWin"
+                                   ]
+                 },
+                 {
+                     "name":  "Meta Quest / VR",
+                     "type":  "ask",
+                     "relaunch":  false,
+                     "why":  "Needed for VR games",
+                     "processes":  [
+                                       "OVRServer_x64",
+                                       "OVRRedir",
+                                       "VirtualDesktop.Streamer"
+                                   ]
+                 },
+                 {
+                     "name":  "Wacom tablet",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "Drawing tablet driver",
+                     "processes":  [
+                                       "Wacom_TabletUser",
+                                       "Wacom_NotifyUtil"
+                                   ]
+                 },
+                 {
+                     "name":  "Claude",
+                     "type":  "ask",
+                     "relaunch":  true,
+                     "why":  "AI assistant app",
+                     "processes":  [
+                                       "claude"
+                                   ]
+                 },
+                 {
+                     "name":  "Roblox Studio",
+                     "type":  "ask",
+                     "relaunch":  false,
+                     "why":  "Might have unsaved work",
+                     "processes":  [
+                                       "RobloxStudioBeta"
+                                   ]
+                 },
+                 {
+                     "name":  "Blender",
+                     "type":  "ask",
+                     "relaunch":  false,
+                     "why":  "Might have unsaved work",
+                     "processes":  [
+                                       "blender"
+                                   ]
+                 },
+                 {
+                     "name":  "Music Presence",
+                     "type":  "suggest",
+                     "relaunch":  true,
+                     "why":  "Shows your music in Discord status",
+                     "processes":  [
+                                       "Music Presence"
+                                   ]
+                 },
+                 {
+                     "name":  "BlueStacks",
+                     "type":  "suggest",
+                     "relaunch":  false,
+                     "why":  "Android emulator helpers",
+                     "processes":  [
+                                       "BlueStacksHelper",
+                                       "BlueStacksServices",
+                                       "BlueStacks Services",
+                                       "HD-Player"
+                                   ]
+                 },
+                 {
+                     "name":  "Epic Games Launcher",
+                     "type":  "suggest",
+                     "relaunch":  false,
+                     "why":  "Game launcher idling in the background",
+                     "processes":  [
+                                       "EpicGamesLauncher",
+                                       "EpicWebHelper"
+                                   ]
+                 },
+                 {
+                     "name":  "EA app",
+                     "type":  "suggest",
+                     "relaunch":  false,
+                     "why":  "Game launcher idling in the background",
+                     "processes":  [
+                                       "EADesktop",
+                                       "EABackgroundService",
+                                       "EALauncher"
+                                   ]
+                 },
+                 {
+                     "name":  "Riot Client",
+                     "type":  "suggest",
+                     "relaunch":  false,
+                     "why":  "Game launcher idling in the background",
+                     "processes":  [
+                                       "RiotClientServices",
+                                       "Riot Client",
+                                       "RiotClientUx"
+                                   ]
+                 },
+                 {
+                     "name":  "Game Jolt",
+                     "type":  "suggest",
+                     "relaunch":  false,
+                     "why":  "Game launcher idling in the background",
+                     "processes":  [
+                                       "GameJoltClient",
+                                       "game-jolt-client"
+                                   ]
+                 },
+                 {
+                     "name":  "Google Drive",
+                     "type":  "suggest",
+                     "relaunch":  true,
+                     "why":  "File sync - catches up when reopened",
+                     "processes":  [
+                                       "GoogleDriveFS"
+                                   ]
+                 },
+                 {
+                     "name":  "OneDrive",
+                     "type":  "suggest",
+                     "relaunch":  true,
+                     "why":  "File sync - catches up when reopened",
+                     "processes":  [
+                                       "OneDrive",
+                                       "OneDrive.Sync.Service",
+                                       "FileCoAuth"
+                                   ]
+                 },
+                 {
+                     "name":  "Java updater",
+                     "type":  "suggest",
+                     "relaunch":  false,
+                     "why":  "Update checker",
+                     "processes":  [
+                                       "jusched",
+                                       "jucheck"
+                                   ]
+                 },
+                 {
+                     "name":  "AMD install manager",
+                     "type":  "suggest",
+                     "relaunch":  false,
+                     "why":  "Update checker",
+                     "processes":  [
+                                       "AMDInstallManager"
+                                   ]
+                 },
+                 {
+                     "name":  "AMD telemetry",
+                     "type":  "suggest",
+                     "relaunch":  false,
+                     "why":  "Sends usage data to AMD",
+                     "processes":  [
+                                       "AUEPMaster"
+                                   ]
+                 },
+                 {
+                     "name":  "Phone Link",
+                     "type":  "suggest",
+                     "relaunch":  false,
+                     "why":  "Phone sync in the background",
+                     "processes":  [
+                                       "PhoneExperienceHost",
+                                       "CrossDeviceService",
+                                       "CrossDeviceResume"
+                                   ]
+                 },
+                 {
+                     "name":  "Xbox app",
+                     "type":  "suggest",
+                     "relaunch":  false,
+                     "why":  "Not needed for Steam games",
+                     "processes":  [
+                                       "XboxPcAppFT",
+                                       "XboxPcApp"
+                                   ]
+                 },
+                 {
+                     "name":  "Windows Widgets",
+                     "type":  "suggest",
+                     "relaunch":  false,
+                     "why":  "News feed - reopens itself when needed",
+                     "processes":  [
+                                       "WidgetBoard",
+                                       "WidgetService",
+                                       "MicrosoftStartFeedProvider"
+                                   ]
+                 },
+                 {
+                     "name":  "Steam",
+                     "type":  "keep",
+                     "relaunch":  false,
+                     "why":  "Runs your games",
+                     "processes":  [
+                                       "steam",
+                                       "steamwebhelper",
+                                       "gameoverlayui64",
+                                       "steamservice"
+                                   ]
+                 },
+                 {
+                     "name":  "AMD Radeon Software",
+                     "type":  "keep",
+                     "relaunch":  false,
+                     "why":  "Graphics driver",
+                     "processes":  [
+                                       "RadeonSoftware",
+                                       "AMDRSServ",
+                                       "AMDRSSrcExt",
+                                       "cncmd",
+                                       "PresentMon-x64",
+                                       "AMDNoiseSuppression"
+                                   ]
+                 },
+                 {
+                     "name":  "Riot Vanguard",
+                     "type":  "keep",
+                     "relaunch":  false,
+                     "why":  "Anti-cheat",
+                     "processes":  [
+                                       "vgtray",
+                                       "vgc"
+                                   ]
+                 },
+                 {
+                     "name":  "System helpers",
+                     "type":  "keep",
+                     "relaunch":  false,
+                     "why":  "Needed by Windows and other apps",
+                     "processes":  [
+                                       "msedgewebview2",
+                                       "powershell",
+                                       "pwsh",
+                                       "WindowsTerminal",
+                                       "OpenConsole",
+                                       "conhost",
+                                       "cmd",
+                                       "SecurityHealthSystray",
+                                       "GameInputRedistService",
+                                       "windhawk",
+                                       "Headroom",
+                                       "GameMode"
+                                   ]
+                 }
+             ],
+    "migratedFromGameMode":  false
+}

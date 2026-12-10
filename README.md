@@ -26,3 +26,20 @@ Headroom checks for updates by itself and asks before installing one.
 - The exe isn't code-signed, so Windows SmartScreen may warn you the first time. Click **More info**, then **Run anyway**.
 - Settings are stored in `%LOCALAPPDATA%\Headroom`.
 - It never turns off Windows Defender or other security features, and never edits risky registry settings.
+
+## Source code
+
+Everything Headroom runs is in this repository, so you can read exactly what it does.
+
+- `Headroom.ps1` - the main engine (closing and reopening apps, Game Boost, power plan) and the main window.
+- `Headroom.Features.ps1` - Games, Cleanup, PC health, the in-game overlay, themes and updates.
+- `Headroom.xaml` - the whole user interface.
+- `Native.cs` - small C# helpers (list rows, hotkey, overlay window).
+- `bloatware.json` - the list of apps the Danger zone can remove.
+- `headroom-config.default.json` - the starting settings, including which background apps it knows about.
+- `build/Launcher.cs` - the tiny program that becomes `Headroom.exe`. It unpacks the files above to `%LOCALAPPDATA%\Headroom` and runs them.
+
+### Run or build it yourself
+
+- Run without building: `powershell -STA -File Headroom.ps1`
+- Build `Headroom.exe`: `powershell -File build\build.ps1` (uses the C# compiler that comes with Windows, nothing to install).

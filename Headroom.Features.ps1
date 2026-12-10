@@ -1,0 +1,1055 @@
+# Headroom - Games, Cleanup, PC health, overlay, themes and updates.
+# Dot-sourced from inside Show-Headroom, so it shares $ui, $C, $Gly, $st, $win and friends.
+# Note: PowerShell variable names ignore case, so this file avoids $c, $g, $st-like short names.
+
+$UpdateRepo = 'gushthefish/Headroom'
+$AppVersion = if ($env:HEADROOM_VERSION) { $env:HEADROOM_VERSION } else { '0.0.0' }
+$HistoryPath = Join-Path $Here 'play-history.json'
+
+function New-Item2([hashtable]$p) {
+    $it = New-Object Headroom.Item
+    foreach ($k in $p.Keys) { $it.$k = $p[$k] }
+    $it
+}
+
+function Format-Bytes([double]$b) {
+    if ($b -ge 1TB) { '{0:0.00} TB' -f ($b / 1TB) } elseif ($b -ge 1GB) { '{0:0.0} GB' -f ($b / 1GB) }
+    elseif ($b -ge 1MB) { '{0:0} MB' -f ($b / 1MB) } elseif ($b -gt 0) { '{0:0} KB' -f [math]::Max(1, $b / 1KB) } else { '0 MB' }
+}
+
+function Format-Ago($when) {
+    if (-not $when) { return $null }
+    $d = ((Get-Date) - [datetime]$when).TotalDays
+    if ($d -lt 0.04) { 'Just now' }
+    elseif ($d -lt 1) { 'Today' }
+    elseif ($d -lt 2) { 'Yesterday' }
+    elseif ($d -lt 14) { "$([math]::Floor($d)) days ago" }
+    elseif ($d -lt 60) { "$([math]::Floor($d / 7)) weeks ago" }
+    elseif ($d -lt 365) { "$([math]::Floor($d / 30.4)) months ago" }
+    else { $y = [math]::Floor($d / 365); $m = [math]::Floor(($d - $y * 365) / 30.4); if ($m -gt 0) { "$y yr $m mo ago" } else { "$y " + $(if ($y -eq 1) { 'year' } else { 'years' }) + ' ago' } }
+}
+
+function Open-Thing([string]$target) { try { Start-Process $target } catch { Write-ErrorLog $_; Show-Toast "Couldn't open that" $Gly.Warn } }
+
+# ================================================================== accent themes
+$Themes = [ordered]@{
+    aurora  = @('Aurora',  '#22D3EE', '#7C6CF6', '#C084FC')
+    ember   = @('Ember',   '#FBBF24', '#F97316', '#F43F5E')
+    sakura  = @('Sakura',  '#F9A8D4', '#EC4899', '#A855F7')
+    forest  = @('Forest',  '#BEF264', '#10B981', '#0D9488')
+    ocean   = @('Ocean',   '#67E8F9', '#3B82F6', '#6366F1')
+    crimson = @('Crimson', '#FDA4AF', '#E11D48', '#9F1239')
+    gold    = @('Gold',    '#FEF08A', '#F59E0B', '#EA580C')
+    mint    = @('Mint',    '#A7F3D0', '#2DD4BF', '#0EA5E9')
+    mono    = @('Mono',    '#F8FAFC', '#94A3B8', '#475569')
+}
+function New-ThemeBrush($t) {
+    $stops = New-Object Windows.Media.GradientStopCollection
+    $stops.Add((New-Object Windows.Media.GradientStop(([Windows.Media.ColorConverter]::ConvertFromString($t[1])), 0)))
+    $stops.Add((New-Object Windows.Media.GradientStop(([Windows.Media.ColorConverter]::ConvertFromString($t[2])), 0.55)))
+    $stops.Add((New-Object Windows.Media.GradientStop(([Windows.Media.ColorConverter]::ConvertFromString($t[3])), 1)))
+    $br = New-Object Windows.Media.LinearGradientBrush($stops, (New-Object Windows.Point(0, 0)), (New-Object Windows.Point(1, 1)))
+    $br.Freeze(); $br
+}
+function Set-Theme([string]$key) {
+    if (-not $Themes.Contains($key)) { $key = 'aurora' }
+    $t = $Themes[$key]
+    $win.Resources['Accent'] = (New-ThemeBrush $t).PSObject.BaseObject
+    $ui.Aurora1.Fill = New-Brush $t[1]; $ui.Aurora2.Fill = New-Brush $t[2]; $ui.Aurora3.Fill = New-Brush $t[3]
+    $C.GaugeOk = New-Gradient $t[1] $t[2]
+    if ($script:OverlayWin) { $script:OverlayWin.Resources['Accent'] = $win.Resources['Accent'].PSObject.BaseObject }
+    try { Update-Gauges } catch {}
+}
+$themeItems = & $NewCol
+foreach ($k in $Themes.Keys) { $themeItems.Add((New-Item2 @{ Title = $Themes[$k][0]; Key = $k; Brush = (New-ThemeBrush $Themes[$k]); Selected = ($k -eq $script:Cfg.accent) })) }
+$ui.ThemesList.ItemsSource = $themeItems
+$ui.ThemesList.AddHandler([Windows.Controls.Primitives.ToggleButton]::CheckedEvent, [Windows.RoutedEventHandler] {
+    param($s, $e)
+    try {
+        $it = $e.OriginalSource.Tag
+        if ($it -and $it.Key -and $script:Cfg.accent -ne $it.Key) { $script:Cfg.accent = $it.Key; Save-Config; Set-Theme $it.Key }
+    } catch { Write-ErrorLog $_ }
+})
+Set-Theme $script:Cfg.accent
+
+# ================================================================== play history (for games launchers don't track)
+function Read-History { if (Test-Path $HistoryPath) { try { return (Get-Content $HistoryPath -Raw | ConvertFrom-Json) } catch {} }; [pscustomobject]@{} }
+function Save-History($h) { try { $h | ConvertTo-Json -Depth 4 | Set-Content $HistoryPath -Encoding UTF8 } catch { Write-ErrorLog $_ } }
+
+function Register-GameStart($proc) {
+    $path = Get-ProcPath $proc
+    if (-not $path) { return }
+    $st.playPath = $path.ToLower(); $st.playStart = Get-Date
+    $h = Read-History
+    if (-not $h.PSObject.Properties[$st.playPath]) { $h | Add-Member -NotePropertyName $st.playPath -NotePropertyValue ([pscustomobject]@{ last = ''; minutes = 0 }) }
+    $h.($st.playPath).last = (Get-Date).ToString('o'); Save-History $h
+}
+function Register-GameEnd {
+    if (-not $st.playPath) { return }
+    $h = Read-History
+    $rec = $h.($st.playPath)
+    if ($rec) { $rec.last = (Get-Date).ToString('o'); $rec.minutes = [int]$rec.minutes + [int]((Get-Date) - $st.playStart).TotalMinutes; Save-History $h }
+    $st.playPath = $null
+}
+
+# ================================================================== games library
+$GamesScanScript = {
+    param($histJson)
+    $ErrorActionPreference = 'SilentlyContinue'
+    $out = New-Object System.Collections.ArrayList
+    $seen = @{}
+    function Add-Game($o) {
+        if (-not $o.Path -or -not (Test-Path -LiteralPath $o.Path)) { return }
+        $k = $o.Path.TrimEnd('\', '/').ToLower() -replace '/', '\'
+        if ($seen[$k]) { return }; $seen[$k] = $true
+        $o.Path = $k; [void]$out.Add($o)
+    }
+    function Get-FolderBytes([string]$dir) {
+        $total = 0L; $stack = New-Object System.Collections.Stack; $stack.Push($dir)
+        while ($stack.Count) {
+            $d = $stack.Pop()
+            try { foreach ($f in [IO.Directory]::EnumerateFiles($d)) { try { $total += (New-Object IO.FileInfo($f)).Length } catch {} } } catch {}
+            try { foreach ($sd in [IO.Directory]::EnumerateDirectories($d)) { if (-not ((New-Object IO.DirectoryInfo($sd)).Attributes -band [IO.FileAttributes]::ReparsePoint)) { $stack.Push($sd) } } } catch {}
+        }
+        $total
+    }
+    function From-Unix([long]$u) { if ($u -gt 0) { [DateTimeOffset]::FromUnixTimeSeconds($u).LocalDateTime } else { $null } }
+
+    # --- Steam
+    $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam').SteamPath
+    if ($steam) {
+        $steam = $steam -replace '/', '\'
+        $played = @{}
+        foreach ($lc in Get-ChildItem "$steam\userdata\*\config\localconfig.vdf") {
+            $stack = New-Object System.Collections.Generic.List[string]; $pending = $null
+            foreach ($line in [IO.File]::ReadLines($lc.FullName)) {
+                $t = $line.Trim()
+                if ($t -eq '{') { $stack.Add([string]$pending); continue }
+                if ($t -eq '}') { if ($stack.Count) { $stack.RemoveAt($stack.Count - 1) }; continue }
+                if ($t -match '^"([^"]*)"\s+"([^"]*)"$') {
+                    if (($Matches[1] -eq 'LastPlayed' -or $Matches[1] -eq 'Playtime') -and $stack.Count -ge 2 -and $stack[$stack.Count - 2] -eq 'apps') {
+                        $id = $stack[$stack.Count - 1]
+                        if (-not $played[$id]) { $played[$id] = @{ last = 0L; mins = 0 } }
+                        if ($Matches[1] -eq 'LastPlayed') { $played[$id].last = [math]::Max($played[$id].last, [long]$Matches[2]) } else { $played[$id].mins = [math]::Max($played[$id].mins, [int]$Matches[2]) }
+                    }
+                } elseif ($t -match '^"([^"]*)"$') { $pending = $Matches[1] }
+            }
+        }
+        $libs = @($steam); $seenIds = @{}
+        $vdf = Get-Content "$steam\steamapps\libraryfolders.vdf" -Raw
+        foreach ($m in [regex]::Matches([string]$vdf, '"path"\s+"([^"]+)"')) { $libs += ($m.Groups[1].Value -replace '\\\\', '\') }
+        foreach ($lib in ($libs | Sort-Object -Unique)) {
+            foreach ($mf in Get-ChildItem "$lib\steamapps\appmanifest_*.acf") {
+                $txt = $null; try { $txt = [IO.File]::ReadAllText($mf.FullName) } catch { continue }
+                $id = [regex]::Match($txt, '"appid"\s+"(\d+)"').Groups[1].Value
+                $name = [regex]::Match($txt, '"name"\s+"([^"]+)"').Groups[1].Value
+                if (-not $id -or $seenIds[$id] -or -not $name -or $name -match '^(Steamworks Common Redistributables|Steam Linux Runtime.*|Proton.*)$') { continue }
+                $dir = [regex]::Match($txt, '"installdir"\s+"([^"]+)"').Groups[1].Value
+                if ([long]([regex]::Match($txt, '"SizeOnDisk"\s+"(\d+)"').Groups[1].Value) -le 0) { continue }   # not actually installed
+                $seenIds[$id] = $true
+                $last = [long]([regex]::Match($txt, '"LastPlayed"\s+"(\d+)"').Groups[1].Value)
+                if ($played[$id]) { $last = [math]::Max($last, $played[$id].last) }
+                $cover = $null
+                $lc2 = "$steam\appcache\librarycache"
+                $cand = @(Get-ChildItem "$lc2\$id" -Recurse -Filter 'library_600x900.jpg' | Select-Object -First 1)
+                if ($cand.Count) { $cover = $cand[0].FullName } elseif (Test-Path "$lc2\${id}_library_600x900.jpg") { $cover = "$lc2\${id}_library_600x900.jpg" }
+                Add-Game ([pscustomobject]@{ Name = $name; Source = 'Steam'; Path = "$lib\steamapps\common\$dir"; Bytes = [long]([regex]::Match($txt, '"SizeOnDisk"\s+"(\d+)"').Groups[1].Value)
+                    Last = (From-Unix $last); Minutes = $(if ($played[$id]) { $played[$id].mins } else { 0 }); Cover = $cover; Exe = $null
+                    Launch = "steam://rungameid/$id"; Uninstall = "steam://uninstall/$id"; Tracked = $true })
+            }
+        }
+    }
+
+    # --- Epic
+    foreach ($it in Get-ChildItem 'C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item') {
+        $j = $null; try { $j = Get-Content $it.FullName -Raw | ConvertFrom-Json } catch { continue }
+        if (-not (@($j.AppCategories) -contains 'games')) { continue }
+        $exe = if ($j.LaunchExecutable) { Join-Path $j.InstallLocation $j.LaunchExecutable } else { $null }
+        Add-Game ([pscustomobject]@{ Name = $j.DisplayName; Source = 'Epic'; Path = $j.InstallLocation; Bytes = [long]$j.InstallSize; Last = $null; Minutes = 0; Cover = $null; Exe = $exe
+            Launch = "com.epicgames.launcher://apps/$($j.CatalogNamespace)%3A$($j.CatalogItemId)%3A$($j.AppName)?action=launch&silent=true"; Uninstall = 'com.epicgames.launcher://store/library'; Tracked = $false })
+    }
+
+    # --- Riot
+    $riotNames = @{ league_of_legends = 'League of Legends'; valorant = 'VALORANT'; teamfighttactics = 'Teamfight Tactics'; lion = '2XKO'; bacon = 'Legends of Runeterra' }
+    $riotClient = 'C:\Riot Games\Riot Client\RiotClientServices.exe'
+    foreach ($y in Get-ChildItem 'C:\ProgramData\Riot Games\Metadata' -Recurse -Filter '*.product_settings.yaml') {
+        $txt = Get-Content $y.FullName -Raw
+        $p = [regex]::Match($txt, 'product_install_full_path:\s*"([^"]+)"').Groups[1].Value -replace '/', '\'
+        $prod, $line = $y.Name.Replace('.product_settings.yaml', '').Split('.')
+        $nm = if ($riotNames[$prod]) { $riotNames[$prod] } else { $prod }
+        if ($line -ne 'live') { $nm += " ($($line.ToUpper()))" }
+        $last = $null
+        foreach ($logDir in @("$p\Logs", "$env:LOCALAPPDATA\VALORANT\Saved\Logs")) {
+            if ($prod -ne 'valorant' -and $logDir -like '*VALORANT*') { continue }
+            $f = Get-ChildItem $logDir -Recurse -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($f -and (-not $last -or $f.LastWriteTime -gt $last)) { $last = $f.LastWriteTime }
+        }
+        Add-Game ([pscustomobject]@{ Name = $nm; Source = 'Riot'; Path = $p; Bytes = -1; Last = $last; Minutes = 0; Cover = $null; Exe = $(if (Test-Path $riotClient) { $riotClient } else { $null })
+            Launch = "`"$riotClient`" --launch-product=$prod --launch-patchline=$line"; Uninstall = 'ms-settings:appsfeatures'; Tracked = [bool]$last })
+    }
+
+    # --- Xbox / Game Pass
+    $startApps = @(Get-StartApps)
+    foreach ($drv in [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }) {
+        foreach ($gd in Get-ChildItem (Join-Path $drv.RootDirectory 'XboxGames') -Directory) {
+            $cfgFile = Join-Path $gd.FullName 'Content\MicrosoftGame.config'
+            if (-not (Test-Path $cfgFile)) { continue }
+            $x = $null; try { $x = [xml](Get-Content $cfgFile -Raw) } catch { continue }
+            $nm = $x.Game.ShellVisuals.DefaultDisplayName; if (-not $nm) { $nm = $gd.Name }
+            $logo = $x.Game.ShellVisuals.Square150x150Logo
+            $cover = if ($logo) { Join-Path (Join-Path $gd.FullName 'Content') $logo } else { $null }
+            $exeName = @($x.Game.ExecutableList.Executable)[0].Name
+            $sa = $startApps | Where-Object { $_.Name -eq $nm } | Select-Object -First 1
+            Add-Game ([pscustomobject]@{ Name = $nm; Source = 'Xbox'; Path = $gd.FullName; Bytes = -1; Last = $null; Minutes = 0; Cover = $(if ($cover -and (Test-Path $cover)) { $cover } else { $null })
+                Exe = $(if ($exeName) { Join-Path (Join-Path $gd.FullName 'Content') $exeName } else { $null })
+                Launch = $(if ($sa) { "shell:AppsFolder\$($sa.AppID)" } else { 'xbox:' }); Uninstall = 'ms-settings:appsfeatures'; Tracked = $false })
+        }
+    }
+
+    # --- GOG
+    foreach ($k in Get-ChildItem 'HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games') {
+        $p = Get-ItemProperty $k.PSPath
+        Add-Game ([pscustomobject]@{ Name = $p.gameName; Source = 'GOG'; Path = $p.path; Bytes = -1; Last = $null; Minutes = 0; Cover = $null; Exe = $p.exe
+            Launch = $(if ($p.exe) { "`"$($p.exe)`"" } else { $null }); Uninstall = 'ms-settings:appsfeatures'; Tracked = $false })
+    }
+
+    # --- Ubisoft
+    foreach ($k in Get-ChildItem 'HKLM:\SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs') {
+        $dir = (Get-ItemProperty $k.PSPath).InstallDir
+        if ($dir) { Add-Game ([pscustomobject]@{ Name = (Split-Path ($dir.TrimEnd('\', '/')) -Leaf); Source = 'Ubisoft'; Path = ($dir -replace '/', '\'); Bytes = -1; Last = $null; Minutes = 0; Cover = $null; Exe = $null
+            Launch = "uplay://launch/$($k.PSChildName)/0"; Uninstall = 'ms-settings:appsfeatures'; Tracked = $false }) }
+    }
+
+    # --- everything else that Windows lists as installed from a game publisher (EA, Blizzard, Rockstar, ...)
+    $unKeys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    foreach ($e in (Get-ChildItem $unKeys | ForEach-Object { Get-ItemProperty $_.PSPath })) {
+        $loc = [string]$e.InstallLocation
+        if (-not $loc -or -not $e.DisplayName) { continue }
+        $isGame = ($loc -match '\\EA Games\\|\\Origin Games\\|\\Rockstar Games\\(?!Launcher|Social Club)|\\Blizzard\\|\\Battle\.net\\Games|\\Ubisoft Game Launcher\\games\\|\\GOG Games\\') -or
+                  ($e.Publisher -match 'Blizzard Entertainment' -and $e.DisplayName -notmatch 'Battle\.net')
+        if (-not $isGame) { continue }
+        $src = switch -regex ($loc + ' ' + $e.Publisher) { 'EA Games|Origin|Electronic Arts' { 'EA'; break } 'Rockstar' { 'Rockstar'; break } 'Blizzard|Battle' { 'Battle.net'; break } 'Ubisoft' { 'Ubisoft'; break } 'GOG' { 'GOG'; break } default { 'PC' } }
+        Add-Game ([pscustomobject]@{ Name = $e.DisplayName; Source = $src; Path = ($loc -replace '/', '\'); Bytes = -1; Last = $null; Minutes = 0; Cover = $null; Exe = $e.DisplayIcon -replace ',\d+$', '' -replace '"', ''
+            Launch = $null; Uninstall = 'ms-settings:appsfeatures'; Tracked = $false })
+    }
+
+    # --- Roblox
+    $rbx = Get-ChildItem "$env:LOCALAPPDATA\Roblox\Versions\*\RobloxPlayerBeta.exe" | Select-Object -First 1
+    if ($rbx) {
+        $log = Get-ChildItem "$env:LOCALAPPDATA\Roblox\logs" -File | Where-Object { $_.Name -match 'Player' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        Add-Game ([pscustomobject]@{ Name = 'Roblox'; Source = 'Roblox'; Path = "$env:LOCALAPPDATA\Roblox"; Bytes = -1; Last = $(if ($log) { $log.LastWriteTime } else { $null }); Minutes = 0; Cover = $null; Exe = $rbx.FullName
+            Launch = 'https://www.roblox.com/home'; Uninstall = 'ms-settings:appsfeatures'; Tracked = $true })
+    }
+
+    # --- Headroom's own play history fills in the gaps (and adds playtime)
+    $hist = $null; try { $hist = $histJson | ConvertFrom-Json } catch {}
+    foreach ($o in $out) {
+        if ($o.Bytes -lt 0) { $o.Bytes = Get-FolderBytes $o.Path }
+        if ($hist) {
+            foreach ($pr in $hist.PSObject.Properties) {
+                if ($pr.Name.StartsWith($o.Path + '\')) {
+                    $t = [datetime]$pr.Value.last
+                    if (-not $o.Last -or $t -gt $o.Last) { $o.Last = $t }
+                    if ($o.Source -ne 'Steam') { $o.Minutes += [int]$pr.Value.minutes }
+                    $o.Tracked = $true
+                }
+            }
+        }
+    }
+    $out
+}
+
+$gameCol = & $NewCol
+$ui.GamesGrid.ItemsSource = $gameCol
+$gm = @{ job = $null; all = @() }
+
+function Update-GameView {
+    $q = $ui.GameSearch.Text.Trim()
+    $list = @($gm.all | Where-Object { -not $q -or $_.Title -like "*$q*" })
+    $never = [datetime]'1900-01-01'
+    $list = if ($ui.SortRecent.IsChecked) { $list | Sort-Object { if ($_.Data) { $_.Data } else { $never } } -Descending }
+            elseif ($ui.SortSize.IsChecked) { $list | Sort-Object Bytes -Descending }
+            elseif ($ui.SortName.IsChecked) { $list | Sort-Object Title }
+            else { $list | Sort-Object @{ Expression = { if ($_.Flag) { 0 } else { 1 } } }, @{ Expression = { if ($_.Data) { $_.Data } else { $never } } } }
+    $gameCol.Clear(); foreach ($it in $list) { $gameCol.Add($it) }
+}
+
+function Start-GamesScan {
+    if ($gm.job) { return }
+    $ui.GamesLoading.Visibility = 'Visible'; $ui.GamesLoading.Text = 'Finding your games and measuring them (big libraries take a few seconds)...'
+    $hj = if (Test-Path $HistoryPath) { Get-Content $HistoryPath -Raw } else { '{}' }
+    $gm.job = Start-Worker $GamesScanScript $hj
+    $gmTimer.Start()
+}
+
+function Complete-GamesScan($found) {
+    $items = New-Object System.Collections.ArrayList
+    $staleBytes = 0L; $stale = 0; $total = 0L
+    foreach ($o in @($found)) {
+        if (-not $o -or -not $o.Name) { continue }
+        $days = if ($o.Last) { ((Get-Date) - [datetime]$o.Last).TotalDays } else { $null }
+        $sub = if ($o.Last) { "Played " + (Format-Ago $o.Last).ToLower() } elseif ($o.Tracked) { 'Never played' } else { 'Not tracked yet' }
+        $sub = $sub -replace '^Played today$', 'Played today' -replace '^Played just now$', 'Playing now'
+        $brush = if ($null -eq $days) { $(if ($o.Tracked) { $C.Rose } else { $C.Faint }) } elseif ($days -lt 30) { $C.Teal } elseif ($days -lt 180) { $C.Amber } else { $C.Rose }
+        if (($null -ne $days -and $days -ge 180) -or ($o.Tracked -and -not $o.Last)) { $stale++; $staleBytes += [long]$o.Bytes }
+        $total += [long]$o.Bytes
+        $extra = Format-Bytes $o.Bytes
+        if ($o.Minutes -ge 60) { $extra += "  -  $([math]::Round($o.Minutes / 60)) h played" } elseif ($o.Minutes -gt 0) { $extra += "  -  $($o.Minutes) min played" }
+        $img = $null
+        if ($o.Cover) { try { $bmp = New-Object Windows.Media.Imaging.BitmapImage; $bmp.BeginInit(); $bmp.UriSource = New-Object Uri($o.Cover); $bmp.DecodePixelWidth = 344; $bmp.CacheOption = 'OnLoad'; $bmp.EndInit(); $bmp.Freeze(); $img = $bmp } catch {} }
+        $it = New-Item2 @{ Title = $o.Name; Sub = $sub; Extra = $extra; Badge = $o.Source; Brush = $brush; Image = $img; Path = $o.Path; Bytes = [long]$o.Bytes; Key = [string]$o.Launch; Group = [string]$o.Uninstall; Flag = [bool]$o.Tracked }
+        $it.Data = $o.Last
+        [void]$items.Add($it)
+    }
+    $gm.all = $items.ToArray()
+    $ui.GamesLoading.Visibility = if ($items.Count) { 'Collapsed' } else { 'Visible' }
+    if (-not $items.Count) { $ui.GamesLoading.Text = "No installed games found." }
+    $ui.GamesCount.Text = "$($items.Count)"; $ui.GamesSize.Text = Format-Bytes $total; $ui.GamesStale.Text = "$stale"
+    $ui.GamesHint.Text = if ($stale) { "$stale of your games haven't been played in 6 months or more. Together they take up $(Format-Bytes $staleBytes) - uninstalling them gets that space back." } else { 'Everything here has been played recently. Nice.' }
+    Update-GameView
+}
+
+$gmTimer = New-Object Windows.Threading.DispatcherTimer
+$gmTimer.Interval = [TimeSpan]::FromMilliseconds(300)
+$gmTimer.Add_Tick({
+    try {
+        if (-not $gm.job -or -not $gm.job.Handle.IsCompleted) { return }
+        $res = $null; try { $res = $gm.job.PS.EndInvoke($gm.job.Handle) } catch { Write-ErrorLog $_ }
+        Stop-Worker $gm.job; $gm.job = $null; $gmTimer.Stop()
+        Complete-GamesScan $res
+    } catch { Write-ErrorLog $_ }
+})
+
+$ui.GamesGrid.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] {
+    param($s, $e)
+    try {
+        $b = $e.OriginalSource; $it = $b.Tag
+        if ($it -isnot [Headroom.Item]) { return }
+        switch ([string]$b.CommandParameter) {
+            'play' {
+                if (-not $it.Key) { Show-Toast "Open $($it.Title) from its launcher" $Gly.Info; return }
+                if ($it.Key.StartsWith('"')) { $parts = Split-Command $it.Key; Start-Process -FilePath $parts[0] -ArgumentList $parts[1] } else { Open-Thing $it.Key }
+                Show-Toast "Starting $($it.Title)..." $Gly.Game
+            }
+            'folder' { Open-Thing $it.Path }
+            'uninstall' {
+                Open-Thing $it.Group
+                if ($it.Group -like 'ms-settings*') { Show-Toast "Find $($it.Title) in the list to uninstall it" $Gly.Info }
+            }
+        }
+    } catch { Write-ErrorLog $_ }
+})
+foreach ($n in 'SortOld', 'SortRecent', 'SortSize', 'SortName') { $ui[$n].Add_Checked({ try { Update-GameView } catch { Write-ErrorLog $_ } }) }
+$ui.GameSearch.Add_TextChanged({ try { Update-GameView } catch { Write-ErrorLog $_ } })
+$ui.BtnGamesScan.Add_Click({ Start-GamesScan })
+
+# ================================================================== PC health
+$HealthScript = {
+    $ErrorActionPreference = 'SilentlyContinue'
+    $r = New-Object System.Collections.ArrayList
+    function Add-Check($id, $status, $title, $value, $sub, $detail, $action) { [void]$r.Add([pscustomobject]@{ Id = $id; Status = $status; Title = $title; Value = $value; Sub = $sub; Detail = $detail; Action = $action }) }
+
+    $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+    $name = ($cpu.Name -replace '\s+', ' ').Trim()
+    $shouldHaveSmt = ($name -match 'Ryzen (5|7|9)' -and $name -notmatch '\b(3500X?|2300X|1300X|1200)\b') -or ($name -match 'Core.*i(7|9)-' -and $name -notmatch '9700')
+    if ($cpu.NumberOfLogicalProcessors -gt $cpu.NumberOfCores) {
+        Add-Check 'smt' 'good' 'CPU threads' "$($cpu.NumberOfCores) cores / $($cpu.NumberOfLogicalProcessors) threads" "$name - SMT / Hyper-Threading is on." $null $null
+    } elseif ($shouldHaveSmt) {
+        Add-Check 'smt' 'bad' 'SMT / Hyper-Threading looks turned off' "$($cpu.NumberOfCores) cores / $($cpu.NumberOfLogicalProcessors) threads" "Your $name can run 2 threads per core, but Windows only sees $($cpu.NumberOfLogicalProcessors). CPU-heavy games lose a lot of speed." 'How to fix: restart and enter the BIOS (usually Del or F2 while booting). Find "SMT Control" (AMD, often under Advanced > AMD CBS > CPU Common Options) or "Hyper-Threading" (Intel), set it to Enabled or Auto, then save and exit (F10).' $null
+    } else {
+        Add-Check 'smt' 'good' 'CPU threads' "$($cpu.NumberOfCores) cores / $($cpu.NumberOfLogicalProcessors) threads" "$name" $null $null
+    }
+
+    $mods = @(Get-CimInstance Win32_PhysicalMemory)
+    $gb = [math]::Round((($mods | Measure-Object Capacity -Sum).Sum) / 1GB)
+    $type = switch ([int]$mods[0].SMBIOSMemoryType) { 34 { 'DDR5' } 26 { 'DDR4' } 24 { 'DDR3' } default { 'RAM' } }
+    $cfgSpeed = [int]$mods[0].ConfiguredClockSpeed; $rated = [int]$mods[0].Speed
+    $jedec = ($type -eq 'DDR5' -and $cfgSpeed -le 4800) -or ($type -eq 'DDR4' -and $cfgSpeed -le 2666)
+    if ($rated -gt $cfgSpeed -and $cfgSpeed -gt 0) {
+        Add-Check 'ramspeed' 'bad' 'Memory is running slower than it can' "$cfgSpeed of $rated MT/s" "Your $type is rated for $rated MT/s but runs at $cfgSpeed." 'How to fix: in the BIOS turn on EXPO (AMD) or XMP (Intel) for your memory, then save and restart.' $null
+    } elseif ($jedec) {
+        Add-Check 'ramspeed' 'warn' 'Memory may be at its slow default speed' "$type at $cfgSpeed MT/s" "Most gaming $type is sold to run faster than $cfgSpeed MT/s, but only after you switch on its profile." 'How to check: look at the speed on your RAM box or listing (e.g. DDR5-6000). If it is higher, turn on EXPO (AMD) or XMP (Intel) in the BIOS. This is a safe, one-click setting and can make games noticeably smoother.' $null
+    } else {
+        Add-Check 'ramspeed' 'good' 'Memory speed' "$type at $cfgSpeed MT/s" 'Running at a fast profile.' $null $null
+    }
+    if ($mods.Count -eq 1) {
+        Add-Check 'channels' 'warn' 'Only one memory stick' "1 x $gb GB" 'One stick runs in single-channel mode, which roughly halves memory bandwidth - games feel it.' 'How to fix: use two matching sticks in the slots your motherboard manual recommends (usually slots 2 and 4).' $null
+    }
+    if ($gb -lt 16) { Add-Check 'ramsize' 'bad' 'Not much memory' "$gb GB" 'Modern games want 16 GB, and many want more.' $null $null }
+    elseif ($gb -lt 24) { Add-Check 'ramsize' 'warn' 'Memory is tight for new games' "$gb GB" 'Big games plus a browser and Discord can fill 16 GB. Optimize helps; 32 GB removes the problem.' $null $null }
+    else { Add-Check 'ramsize' 'good' 'Memory amount' "$gb GB" 'Plenty for gaming.' $null $null }
+
+    $gm = (Get-ItemProperty 'HKCU:\Software\Microsoft\GameBar').AutoGameModeEnabled
+    if ($gm -eq 0) { Add-Check 'gamemode' 'warn' 'Windows Game Mode is off' 'Off' 'Game Mode stops Windows Update and other background work from interrupting games.' $null 'Turn on' }
+    else { Add-Check 'gamemode' 'good' 'Windows Game Mode' 'On' 'Windows gives games priority while they run.' $null $null }
+
+    $hist = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR').HistoricalCaptureEnabled
+    if ($hist -eq 1) { Add-Check 'dvr' 'warn' 'Background recording is on' 'Recording' 'Xbox Game Bar keeps recording the last moments of every game, which costs performance.' $null 'Turn off' }
+    else { Add-Check 'dvr' 'good' 'Background recording' 'Off' "Game Bar isn't recording in the background." $null $null }
+
+    $hags = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers').HwSchMode
+    if ($hags -eq 2) { Add-Check 'hags' 'good' 'Hardware-accelerated GPU scheduling' 'On' 'Lets your graphics card manage its own memory - slightly lower latency.' $null $null }
+    else { Add-Check 'hags' 'info' 'Hardware-accelerated GPU scheduling is off' 'Off' 'Turning it on can lower latency a little in some games. It needs a restart.' $null 'Open setting' }
+
+    $act = (powercfg /getactivescheme) -join ' '
+    if ($act -match '\(([^)]+)\)') { $plan = $Matches[1] } else { $plan = 'Unknown' }
+    if ($act -match 'a1841308-3541-4fab-bc81-f71556f20b4a') { Add-Check 'power' 'bad' 'Power saver plan is on' $plan 'Your CPU is being held back to save power.' $null 'Open setting' }
+    else { Add-Check 'power' 'good' 'Power plan' $plan 'Headroom switches to High performance by itself while you play.' $null $null }
+
+    $sys = [IO.DriveInfo]::new($env:SystemDrive)
+    $freePct = $sys.AvailableFreeSpace / $sys.TotalSize
+    $free = '{0:0} GB free' -f ($sys.AvailableFreeSpace / 1GB)
+    if ($freePct -lt 0.08 -or $sys.AvailableFreeSpace -lt 15GB) { Add-Check 'disk' 'bad' "Drive $($env:SystemDrive) is almost full" $free 'Windows and games slow down and updates fail when the system drive is nearly full.' $null 'Open Cleanup' }
+    elseif ($freePct -lt 0.15) { Add-Check 'disk' 'warn' "Drive $($env:SystemDrive) is getting full" $free 'Keep at least 15% free so Windows has room to work.' $null 'Open Cleanup' }
+    else { Add-Check 'disk' 'good' "Drive $($env:SystemDrive) space" $free 'Plenty of room.' $null $null }
+
+    foreach ($v in Get-CimInstance Win32_VideoController | Where-Object { $_.AdapterCompatibility -match 'AMD|Advanced Micro|NVIDIA|Intel' -and $_.Name -notmatch 'Basic|Virtual' }) {
+        $age = $null; try { $age = [int]((Get-Date) - $v.DriverDate).TotalDays } catch {}
+        $url = switch -regex ($v.AdapterCompatibility + $v.Name) { 'NVIDIA' { 'https://www.nvidia.com/en-us/drivers/'; break } 'AMD|Advanced Micro|Radeon' { 'https://www.amd.com/en/support/download/drivers.html'; break } default { 'https://www.intel.com/content/www/us/en/support/detect.html' } }
+        $when = if ($age -ne $null) { if ($age -lt 31) { "$age days old" } else { "$([math]::Floor($age / 30)) months old" } } else { '' }
+        if ($age -gt 180) { Add-Check "gpu|$url" 'warn' "Graphics driver is old ($($v.Name))" $when 'New drivers often add big fixes and speed-ups for recent games.' $null 'Get latest driver' }
+        else { Add-Check "gpu|$url" 'good' "Graphics driver ($($v.Name))" $when 'Recent enough.' $null $null }
+    }
+
+    $count = 0
+    $approved = @{}
+    foreach ($k in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder') {
+        $p = Get-ItemProperty $k; if ($p) { foreach ($pr in $p.PSObject.Properties) { if ($pr.Value -is [byte[]]) { $approved[$pr.Name] = ($pr.Value[0] % 2 -eq 0) } } }
+    }
+    foreach ($k in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run') {
+        $p = Get-ItemProperty $k; if ($p) { foreach ($pr in $p.PSObject.Properties) { if ($pr.Name -notlike 'PS*' -and $approved[$pr.Name] -ne $false) { $count++ } } }
+    }
+    foreach ($f in Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup" -File) { if ($f.Name -ne 'desktop.ini' -and $approved[$f.Name] -ne $false) { $count++ } }
+    if ($count -gt 15) { Add-Check 'startup' 'warn' 'Lots of apps start with Windows' "$count apps" 'Each one uses memory from the moment you log in - even if you never open it.' $null 'Manage startup apps' }
+    else { Add-Check 'startup' 'good' 'Startup apps' "$count apps" 'A reasonable number.' $null $null }
+
+    $up = (Get-Date) - (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+    if ($up.TotalDays -gt 7) { Add-Check 'uptime' 'info' 'Your PC hasn''t restarted in a while' "$([math]::Floor($up.TotalDays)) days" 'A restart now and then clears out memory leaks and finishes pending updates. (Shutting down with Fast Startup on does not count.)' $null $null }
+
+    $ms = (Get-ItemProperty 'HKCU:\Control Panel\Mouse').MouseSpeed
+    if ($ms -eq '1') { Add-Check 'mouse' 'info' 'Mouse acceleration is on' '"Enhance pointer precision"' 'Most players turn it off so aiming feels the same at any hand speed.' $null 'Open mouse settings' }
+    $r
+}
+
+$healthCol = & $NewCol
+$ui.HealthList.ItemsSource = $healthCol
+$hl = @{ job = $null }
+
+function Set-HealthArc([double]$pct) {
+    $pct = [math]::Max(0.001, [math]::Min(0.999, $pct))
+    $r = 43.5; $cx = 48; $cy = 48; $a = 2 * [math]::PI * $pct - [math]::PI / 2
+    $x = $cx + $r * [math]::Cos($a); $y = $cy + $r * [math]::Sin($a)
+    $large = if ($pct -gt 0.5) { 1 } else { 0 }
+    $ui.HealthArc.Data = [Windows.Media.Geometry]::Parse(("M {0},{1} A {2},{2} 0 {3} 1 {4},{5}" -f $cx, ($cy - $r), $r, $large, $x.ToString([Globalization.CultureInfo]::InvariantCulture), $y.ToString([Globalization.CultureInfo]::InvariantCulture)))
+}
+
+function Start-HealthScan {
+    if ($hl.job) { return }
+    $ui.HealthTitle.Text = 'Checking your PC...'
+    $hl.job = Start-Worker $HealthScript $null
+    $hlTimer.Start()
+}
+function Complete-HealthScan($res) {
+    $healthCol.Clear()
+    $score = 100; $bad = 0; $warn = 0
+    $order = @{ bad = 0; warn = 1; info = 2; good = 3 }
+    foreach ($h in @($res) | Where-Object { $_ } | Sort-Object { $order[$_.Status] }) {
+        $look = switch ($h.Status) { 'bad' { @($C.Rose, [string][char]0xEA39) } 'warn' { @($C.Amber, $Gly.Warn) } 'info' { @($C.Sky, $Gly.Info) } default { @($C.Teal, $Gly.Check) } }
+        if ($h.Status -eq 'bad') { $score -= 15; $bad++ } elseif ($h.Status -eq 'warn') { $score -= 7; $warn++ }
+        $healthCol.Add((New-Item2 @{ Title = $h.Title; Extra = $h.Value; Sub = $h.Sub; Detail = $h.Detail; Action = $h.Action; Key = $h.Id; Brush = $look[0]; Glyph = $look[1] }))
+    }
+    $score = [math]::Max(0, $score)
+    $ui.HealthScore.Text = "$score"; Set-HealthArc ($score / 100)
+    $ui.HealthTitle.Text = if ($bad + $warn -eq 0) { 'Your PC is in great shape' } elseif ($bad) { "$($bad + $warn) things are holding your PC back" } else { "$warn small things to improve" }
+    $ui.HealthSub.Text = 'Red items cost the most performance. Fixes marked "How to fix" happen outside Windows (in the BIOS), so Headroom can only explain them.'
+}
+$hlTimer = New-Object Windows.Threading.DispatcherTimer
+$hlTimer.Interval = [TimeSpan]::FromMilliseconds(250)
+$hlTimer.Add_Tick({
+    try {
+        if (-not $hl.job -or -not $hl.job.Handle.IsCompleted) { return }
+        $res = $null; try { $res = $hl.job.PS.EndInvoke($hl.job.Handle) } catch { Write-ErrorLog $_ }
+        Stop-Worker $hl.job; $hl.job = $null; $hlTimer.Stop()
+        Complete-HealthScan $res
+    } catch { Write-ErrorLog $_ }
+})
+$ui.HealthList.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] {
+    param($s, $e)
+    try {
+        $it = $e.OriginalSource.Tag
+        if ($it -isnot [Headroom.Item]) { return }
+        $id = $it.Key
+        switch -regex ($id) {
+            '^gamemode$' { New-Item 'HKCU:\Software\Microsoft\GameBar' -Force | Out-Null; Set-ItemProperty 'HKCU:\Software\Microsoft\GameBar' AutoGameModeEnabled 1 -Type DWord; Show-Toast 'Game Mode turned on' $Gly.Check; Start-HealthScan }
+            '^dvr$' { Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' HistoricalCaptureEnabled 0 -Type DWord; Show-Toast 'Background recording turned off' $Gly.Check; Start-HealthScan }
+            '^hags$' { Open-Thing 'ms-settings:display-advancedgraphics' }
+            '^power$' { Open-Thing 'ms-settings:powersleep' }
+            '^disk$' { $ui.NavCleanup.IsChecked = $true }
+            '^gpu\|(.+)$' { Open-Thing $Matches[1] }
+            '^startup$' { Open-Thing 'ms-settings:startupapps' }
+            '^mouse$' { Start-Process rundll32.exe 'shell32.dll,Control_RunDLL main.cpl,,2' }
+        }
+    } catch { Write-ErrorLog $_ }
+})
+$ui.BtnHealthScan.Add_Click({ Start-HealthScan })
+
+# ================================================================== cleanup
+function Get-JunkDefs {
+    $L = $env:LOCALAPPDATA; $R = $env:APPDATA
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $defs = @(
+        @{ Key = 'temp';  Title = 'Temporary files'; Sub = 'Leftovers apps were supposed to delete (only files older than a day)'; Glyph = [string][char]0xE7C3; Paths = @($env:TEMP); MinAgeHours = 24; On = $true }
+        @{ Key = 'crash'; Title = 'Crash dumps and error reports'; Sub = 'Saved when programs crash - only useful to developers'; Glyph = [string][char]0xEA39; Paths = @("$L\CrashDumps", "$L\Microsoft\Windows\WER\ReportArchive", "$L\Microsoft\Windows\WER\ReportQueue"); On = $true }
+        @{ Key = 'shader'; Title = 'Graphics shader caches'; Sub = 'DirectX, AMD and NVIDIA caches. Fixes some glitches, but games stutter a little until they rebuild it'; Glyph = [string][char]0xE7F4; Paths = @("$L\D3DSCache", "$L\AMD\DxCache", "$L\AMD\DxcCache", "$L\AMD\VkCache", "$L\AMD\GLCache", "$L\NVIDIA\DXCache", "$L\NVIDIA\GLCache", "$L\NVIDIA Corporation\NV_Cache"); On = $false; Badge = 'Games may stutter once' }
+        @{ Key = 'steamweb'; Title = 'Steam web cache'; Sub = 'Store and community pages Steam saved'; Glyph = [string][char]0xE774; Paths = @("$L\Steam\htmlcache"); Proc = 'steam'; On = $true }
+        @{ Key = 'discord'; Title = 'Discord cache'; Sub = 'Images and videos Discord saved from chats'; Glyph = [string][char]0xE8BD; Paths = @("$R\discord\Cache", "$R\discord\Code Cache", "$R\discord\GPUCache"); Proc = 'Discord'; On = $true }
+    )
+    $browsers = @(
+        @('Chrome', "$L\Google\Chrome\User Data", 'chrome'), @('Edge', "$L\Microsoft\Edge\User Data", 'msedge'),
+        @('Brave', "$L\BraveSoftware\Brave-Browser\User Data", 'brave'), @('Opera', "$L\Opera Software\Opera Stable", 'opera'),
+        @('Opera GX', "$L\Opera Software\Opera GX Stable", 'opera'), @('Vivaldi', "$L\Vivaldi\User Data", 'vivaldi')
+    )
+    foreach ($b in $browsers) {
+        if (-not (Test-Path $b[1])) { continue }
+        $paths = @()
+        foreach ($prof in @($b[1]) + @(Get-ChildItem $b[1] -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(Default|Profile \d+)$' } | ForEach-Object FullName)) {
+            foreach ($sub in 'Cache', 'Code Cache', 'GPUCache') { if (Test-Path (Join-Path $prof $sub)) { $paths += (Join-Path $prof $sub) } }
+        }
+        if ($paths) { $defs += @{ Key = "br-$($b[0])"; Title = "$($b[0]) cache"; Sub = 'Saved copies of websites. Logins and history are not touched'; Glyph = [string][char]0xE774; Paths = $paths; Proc = $b[2]; On = $true } }
+    }
+    $ff = @(Get-ChildItem "$L\Mozilla\Firefox\Profiles\*\cache2" -Directory -ErrorAction SilentlyContinue | ForEach-Object FullName)
+    if ($ff) { $defs += @{ Key = 'br-firefox'; Title = 'Firefox cache'; Sub = 'Saved copies of websites. Logins and history are not touched'; Glyph = [string][char]0xE774; Paths = $ff; Proc = 'firefox'; On = $true } }
+    $bins = @(foreach ($d in [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }) { Join-Path $d.RootDirectory "`$Recycle.Bin\$sid" })
+    $defs += @{ Key = 'recycle'; Title = 'Recycle Bin'; Sub = 'Files you already deleted'; Glyph = [string][char]0xE74D; Paths = $bins; On = $false; Badge = "Can't be undone" }
+    $defs
+}
+
+$JunkMeasureScript = {
+    param($defs)
+    $ErrorActionPreference = 'SilentlyContinue'
+    foreach ($d in $defs) {
+        $total = 0L; $count = 0
+        $cut = if ($d.MinAgeHours) { (Get-Date).AddHours(-$d.MinAgeHours) } else { [datetime]::MaxValue }
+        foreach ($p in $d.Paths) {
+            if (-not (Test-Path -LiteralPath $p)) { continue }
+            foreach ($f in Get-ChildItem -LiteralPath $p -Recurse -File -Force) {
+                if ($d.Key -eq 'recycle' -and $f.Name -eq 'desktop.ini') { continue }
+                if ($f.LastWriteTime -lt $cut) { $total += $f.Length; $count++ }
+            }
+        }
+        [pscustomobject]@{ Key = $d.Key; Bytes = $total; Count = $count }
+    }
+}
+
+$JunkCleanScript = {
+    param($job)
+    $ErrorActionPreference = 'SilentlyContinue'
+    $freed = 0L
+    foreach ($d in $job.defs) {
+        $job.current = $d.Title
+        if ($d.Key -eq 'recycle') { $before = $d.Bytes; Clear-RecycleBin -Force -ErrorAction SilentlyContinue; $freed += $before; continue }
+        $cut = if ($d.MinAgeHours) { (Get-Date).AddHours(-$d.MinAgeHours) } else { [datetime]::MaxValue }
+        foreach ($p in $d.Paths) {
+            if (-not (Test-Path -LiteralPath $p)) { continue }
+            foreach ($f in Get-ChildItem -LiteralPath $p -Recurse -File -Force) {
+                if ($f.LastWriteTime -ge $cut) { continue }
+                $len = $f.Length
+                try { [IO.File]::Delete($f.FullName); $freed += $len } catch {}
+            }
+            # remove folders left empty (never the top folder itself)
+            Get-ChildItem -LiteralPath $p -Recurse -Directory -Force | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object { try { [IO.Directory]::Delete($_.FullName, $false) } catch {} }
+        }
+        $job.done++
+    }
+    $job.freed = $freed
+    $job.finished = $true
+}
+
+$junkCol = & $NewCol; $ui.JunkList.ItemsSource = $junkCol
+$driveCol = & $NewCol; $ui.DriveList.ItemsSource = $driveCol
+$cl = @{ job = $null; mode = ''; defs = @(); sync = $null; folder = $env:USERPROFILE; tab = 'junk' }
+
+function Update-Drives {
+    $driveCol.Clear()
+    foreach ($d in [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }) {
+        $used = 1 - $d.AvailableFreeSpace / $d.TotalSize
+        $br = if ($used -gt 0.9) { $C.GaugeHigh } elseif ($used -gt 0.8) { $C.GaugeMid } else { $C.GaugeOk }
+        $label = if ($d.VolumeLabel) { "$($d.Name.TrimEnd('\')) $($d.VolumeLabel)" } else { $d.Name.TrimEnd('\') }
+        $driveCol.Add((New-Item2 @{ Title = $label; Sub = "$(Format-Bytes $d.AvailableFreeSpace) free of $(Format-Bytes $d.TotalSize)"; Number = [math]::Round(250 * $used); Brush = $br }))
+    }
+}
+
+function Update-JunkTotal {
+    $sel = @($junkCol | Where-Object { $_.Selected })
+    $sum = ($sel | Measure-Object Bytes -Sum).Sum
+    $ui.JunkTotal.Text = if ($sel.Count) { "$(Format-Bytes $sum) selected" } else { 'Nothing selected' }
+    $ui.BtnJunkClean.IsEnabled = ($sel.Count -gt 0) -and -not $cl.job
+}
+
+function Start-JunkScan {
+    if ($cl.job) { return }
+    $junkCol.Clear(); $ui.JunkLoading.Visibility = 'Visible'; $ui.JunkLoading.Text = 'Measuring junk files...'
+    $cl.defs = @(Get-JunkDefs)
+    $cl.mode = 'measure'; $cl.job = Start-Worker $JunkMeasureScript $cl.defs
+    $clTimer.Start(); Update-JunkTotal
+}
+
+function Complete-JunkScan($res) {
+    $sizes = @{}; foreach ($r in @($res)) { if ($r) { $sizes[$r.Key] = $r } }
+    $running = @{}; foreach ($p in Get-SessionProcs) { $running[$p.ProcessName.ToLower()] = $true }
+    foreach ($d in $cl.defs) {
+        $sz = $sizes[$d.Key]; if (-not $sz -or $sz.Bytes -le 0) { continue }
+        $busy = $d.Proc -and $running[$d.Proc.ToLower()]
+        $badge = if ($busy) { "Close $(($d.Title -replace ' (web )?cache$', '')) first" } else { $d.Badge }
+        $it = New-Item2 @{ Title = $d.Title; Sub = $d.Sub; Glyph = $d.Glyph; Brush = $C.Muted; Extra = (Format-Bytes $sz.Bytes); Bytes = $sz.Bytes; Key = $d.Key; Badge = $badge
+                           Brush2 = $(if ($busy) { $C.Faint } elseif ($d.Badge) { $C.Amber } else { $C.Teal }); Flag = (-not $busy); Selected = ($d.On -and -not $busy) }
+        $it.Data = $d
+        $it.Add_PropertyChanged({ Update-JunkTotal })
+        $junkCol.Add($it)
+    }
+    $ui.JunkLoading.Visibility = if ($junkCol.Count) { 'Collapsed' } else { 'Visible' }
+    if (-not $junkCol.Count) { $ui.JunkLoading.Text = 'No junk found - nice and clean.' }
+    Update-JunkTotal
+}
+
+function Start-JunkClean {
+    $sel = @($junkCol | Where-Object { $_.Selected })
+    if (-not $sel.Count) { return }
+    $defs = @(foreach ($it in $sel) { $d = $it.Data.Clone(); $d.Bytes = $it.Bytes; $d })
+    $sync = [hashtable]::Synchronized(@{ defs = $defs; done = 0; current = ''; freed = 0L; finished = $false })
+    $cl.sync = $sync; $cl.mode = 'clean'
+    $cl.job = Start-Worker $JunkCleanScript $sync
+    $ui.JunkTotal.Text = 'Cleaning...'; $ui.BtnJunkClean.IsEnabled = $false
+    $clTimer.Start()
+}
+
+# ---- large files and duplicates
+$FileScanScript = {
+    param($job)
+    $ErrorActionPreference = 'SilentlyContinue'
+    $skipDir = '\\(Windows|\$Recycle\.Bin|System Volume Information|WinSxS|WindowsApps)$'
+    $files = New-Object System.Collections.ArrayList
+    $stack = New-Object System.Collections.Stack; $stack.Push($job.folder)
+    $min = [long]$job.min
+    while ($stack.Count) {
+        if ($job.cancel) { break }
+        $d = $stack.Pop(); $job.current = $d
+        try {
+            foreach ($f in (New-Object IO.DirectoryInfo($d)).EnumerateFiles()) {
+                $job.scanned++
+                if ($f.Length -ge $min) { [void]$files.Add([pscustomobject]@{ Path = $f.FullName; Bytes = $f.Length; Modified = $f.LastWriteTime; Created = $f.CreationTime }) }
+            }
+        } catch {}
+        try {
+            foreach ($sd in (New-Object IO.DirectoryInfo($d)).EnumerateDirectories()) {
+                if ($sd.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+                if ($sd.FullName -match $skipDir) { continue }
+                if ($job.mode -eq 'dupes' -and $sd.FullName -match '\\(steamapps|Epic Games|XboxGames|Riot Games|Program Files( \(x86\))?|ProgramData|AppData|node_modules|\.git)$') { continue }
+                $stack.Push($sd.FullName)
+            }
+        } catch {}
+    }
+    if ($job.mode -eq 'large') { $job.result = @($files | Sort-Object Bytes -Descending | Select-Object -First 300); $job.finished = $true; return }
+
+    # duplicates: same size -> same first 64 KB -> same full SHA-256
+    $groups = @()
+    $bySize = $files | Group-Object Bytes | Where-Object { $_.Count -gt 1 }
+    $md5 = [Security.Cryptography.MD5]::Create(); $sha = [Security.Cryptography.SHA256]::Create()
+    $n = 0; $todo = @($bySize).Count
+    foreach ($sg in $bySize) {
+        if ($job.cancel) { break }
+        $n++; $job.current = "Comparing files ($n of $todo groups)"
+        $byHead = @{}
+        foreach ($f in $sg.Group) {
+            try {
+                $fs = [IO.File]::OpenRead($f.Path); $buf = New-Object byte[] 65536; $read = $fs.Read($buf, 0, 65536); $fs.Close()
+                $h = [BitConverter]::ToString($md5.ComputeHash($buf, 0, $read)); if (-not $byHead[$h]) { $byHead[$h] = @() }; $byHead[$h] += $f
+            } catch {}
+        }
+        foreach ($hg in $byHead.Values) {
+            if (@($hg).Count -lt 2) { continue }
+            $byFull = @{}
+            foreach ($f in $hg) { try { $fs = [IO.File]::OpenRead($f.Path); $h = [BitConverter]::ToString($sha.ComputeHash($fs)); $fs.Close(); if (-not $byFull[$h]) { $byFull[$h] = @() }; $byFull[$h] += $f } catch {} }
+            foreach ($fg in $byFull.Values) { if (@($fg).Count -gt 1) { $groups += , @($fg | Sort-Object Created) } }
+        }
+    }
+    $job.result = @($groups | Sort-Object { $_[0].Bytes * ($_.Count - 1) } -Descending | Select-Object -First 200)
+    $job.finished = $true
+}
+
+$largeCol = & $NewCol; $ui.LargeList.ItemsSource = $largeCol
+$dupCol = & $NewCol; $ui.DupList.ItemsSource = $dupCol
+$GamePathPattern = '\\(steamapps|Epic Games|XboxGames|Riot Games|GOG Games|EA Games|Ubisoft Game Launcher)\\'
+
+function New-FileRow($f) {
+    $name = [IO.Path]::GetFileName($f.Path); $dir = [IO.Path]::GetDirectoryName($f.Path)
+    $lock = $null; $warn = $null
+    if ($f.Path -match $GamePathPattern) { $lock = 'Game file' }
+    elseif ($f.Path -match '\\(Program Files( \(x86\))?|ProgramData)\\') { $lock = 'Program file' }
+    elseif ($f.Path -match '\\AppData\\') { $warn = 'App data' }
+    $ext = [IO.Path]::GetExtension($name).ToLower()
+    $glyph = switch -regex ($ext) { '\.(mp4|mkv|mov|avi|webm)$' { [string][char]0xE714 } '\.(zip|rar|7z|tar|gz)$' { [string][char]0xF012 } '\.(iso|img|vhdx?)$' { [string][char]0xE958 } '\.(exe|msi)$' { [string][char]0xE756 } '\.(png|jpe?g|psd|blend|fbx)$' { [string][char]0xEB9F } default { [string][char]0xE8A5 } }
+    $it = New-Item2 @{ Title = $name; Sub = $dir; Extra = (Format-Bytes $f.Bytes); Bytes = $f.Bytes; Path = $f.Path; Glyph = $glyph; Brush = $C.Muted; Flag = (-not $lock); Action = 'reveal'
+                       Badge = $(if ($lock) { $lock } elseif ($warn) { $warn } else { $f.Modified.ToString('MMM yyyy') }); Brush2 = $(if ($lock) { $C.Faint } elseif ($warn) { $C.Amber } else { $C.Muted }) }
+    $it.Add_PropertyChanged({ param($s, $e) if ($e.PropertyName -eq 'Selected') { Update-FileTotal } })
+    $it
+}
+
+function Get-FileRows { if ($cl.tab -eq 'large') { @($largeCol) } else { foreach ($grp in $dupCol) { $grp.Data } } }
+function Update-FileTotal {
+    $sel = @(Get-FileRows | Where-Object { $_.Selected })
+    $sum = ($sel | Measure-Object Bytes -Sum).Sum
+    $ui.FileTotal.Text = if ($sel.Count) { "$($sel.Count) files - $(Format-Bytes $sum) selected" } else { 'Nothing selected' }
+    $ui.BtnFileRecycle.IsEnabled = ($sel.Count -gt 0) -and -not $cl.job
+}
+
+function Show-CleanTab([string]$tab) {
+    $cl.tab = $tab
+    $ui.JunkPanel.Visibility = if ($tab -eq 'junk') { 'Visible' } else { 'Collapsed' }
+    $ui.FilePanel.Visibility = if ($tab -eq 'junk') { 'Collapsed' } else { 'Visible' }
+    $ui.LargeList.Visibility = if ($tab -eq 'large') { 'Visible' } else { 'Collapsed' }
+    $ui.DupList.Visibility = if ($tab -eq 'dupes') { 'Visible' } else { 'Collapsed' }
+    $ui.MinSizeBox.Visibility = if ($tab -eq 'large') { 'Visible' } else { 'Collapsed' }
+    $ui.BtnDupAuto.Visibility = if ($tab -eq 'dupes') { 'Visible' } else { 'Collapsed' }
+    $ui.FileFolder.Text = $cl.folder
+    if ($tab -eq 'large') { $ui.FileTitle.Text = 'Large files'; $ui.FileSub.Text = 'The biggest files in a folder. Game and program files are shown but locked so nothing breaks.' }
+    if ($tab -eq 'dupes') { $ui.FileTitle.Text = 'Duplicate files'; $ui.FileSub.Text = 'Files that are exactly the same, byte for byte (1 MB and bigger). Game, program and app folders are skipped.' }
+    if (-not $cl.job) { $ui.FileStatus.Text = if (($tab -eq 'large' -and $largeCol.Count) -or ($tab -eq 'dupes' -and $dupCol.Count)) { '' } else { 'Pick a folder (or a whole drive) and press Scan.' } }
+    Update-FileTotal
+}
+
+function Start-FileScan {
+    if ($cl.job) { return }
+    $mode = $cl.tab
+    $min = if ($mode -eq 'dupes') { 1MB } elseif ($ui.Min250.IsChecked) { 250MB } elseif ($ui.Min5G.IsChecked) { 5GB } else { 1GB }
+    $sync = [hashtable]::Synchronized(@{ folder = $cl.folder; mode = $mode; min = $min; scanned = 0; current = ''; cancel = $false; finished = $false; result = $null })
+    $cl.sync = $sync; $cl.mode = $mode
+    if ($mode -eq 'large') { $largeCol.Clear() } else { $dupCol.Clear() }
+    $cl.job = Start-Worker $FileScanScript $sync
+    $ui.BtnFileScan.Content = 'Stop'; $clTimer.Start(); Update-FileTotal
+}
+
+function Complete-FileScan {
+    $res = @($cl.sync.result)
+    $ui.BtnFileScan.Content = 'Scan'
+    if ($cl.mode -eq 'large') {
+        foreach ($f in $res) { if ($f) { $largeCol.Add((New-FileRow $f)) } }
+        $ui.FileStatus.Text = if ($largeCol.Count) { "Checked $('{0:N0}' -f $cl.sync.scanned) files. Showing the $($largeCol.Count) biggest." } else { "Checked $('{0:N0}' -f $cl.sync.scanned) files - nothing that big here." }
+    } else {
+        $waste = 0L
+        foreach ($grp in $res) {
+            if (-not $grp) { continue }
+            $rows = & $NewCol
+            foreach ($f in $grp) { $rows.Add((New-FileRow $f)) }
+            $waste += [long]$grp[0].Bytes * (@($grp).Count - 1)
+            $gi = New-Item2 @{ Title = [IO.Path]::GetFileName($grp[0].Path); Sub = "$(@($grp).Count) copies - $(Format-Bytes $grp[0].Bytes) each" }
+            $gi.Data = $rows
+            $dupCol.Add($gi)
+        }
+        $ui.FileStatus.Text = if ($dupCol.Count) { "Checked $('{0:N0}' -f $cl.sync.scanned) files. Found $($dupCol.Count) sets of duplicates - removing the extra copies frees $(Format-Bytes $waste)." } else { "Checked $('{0:N0}' -f $cl.sync.scanned) files - no duplicates found." }
+    }
+    $cl.mode = ''; Update-FileTotal
+}
+
+function Invoke-RecycleSelected {
+    $sel = @(Get-FileRows | Where-Object { $_.Selected -and $_.Flag })
+    $ok = 0; $bytes = 0L
+    foreach ($it in $sel) {
+        try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($it.Path, 'OnlyErrorDialogs', 'SendToRecycleBin'); $ok++; $bytes += $it.Bytes } catch { Write-ErrorLog $_ }
+    }
+    if ($cl.tab -eq 'large') { foreach ($it in $sel) { if (-not (Test-Path -LiteralPath $it.Path)) { [void]$largeCol.Remove($it) } } }
+    else {
+        foreach ($grp in @($dupCol)) {
+            foreach ($it in @($grp.Data)) { if (-not (Test-Path -LiteralPath $it.Path)) { [void]$grp.Data.Remove($it) } }
+            if ($grp.Data.Count -lt 2) { [void]$dupCol.Remove($grp) }
+        }
+    }
+    Show-Toast "Moved $ok files ($(Format-Bytes $bytes)) to the Recycle Bin" $Gly.Check
+    Update-Drives; Update-FileTotal
+}
+
+$clTimer = New-Object Windows.Threading.DispatcherTimer
+$clTimer.Interval = [TimeSpan]::FromMilliseconds(250)
+$clTimer.Add_Tick({
+    try {
+        if ($cl.mode -in 'large', 'dupes' -and $cl.sync) { $ui.FileStatus.Text = "Scanning... $('{0:N0}' -f $cl.sync.scanned) files checked   $($cl.sync.current)" }
+        if ($cl.mode -eq 'clean' -and $cl.sync) { $ui.JunkTotal.Text = "Cleaning $($cl.sync.current)..." }
+        if (-not $cl.job -or -not $cl.job.Handle.IsCompleted) { return }
+        $res = $null; try { $res = $cl.job.PS.EndInvoke($cl.job.Handle) } catch { Write-ErrorLog $_ }
+        Stop-Worker $cl.job; $cl.job = $null; $clTimer.Stop()
+        switch ($cl.mode) {
+            'measure' { $cl.mode = ''; Complete-JunkScan $res }
+            'clean' { $cl.mode = ''; Show-Toast "Cleaned up $(Format-Bytes $cl.sync.freed)" $Gly.Check; Update-Drives; Start-JunkScan }
+            default { Complete-FileScan }
+        }
+    } catch { Write-ErrorLog $_ }
+})
+
+$ui.TabJunk.Add_Checked({ Show-CleanTab 'junk' })
+$ui.TabLarge.Add_Checked({ Show-CleanTab 'large' })
+$ui.TabDupes.Add_Checked({ Show-CleanTab 'dupes' })
+$ui.BtnJunkScan.Add_Click({ Start-JunkScan })
+$ui.BtnJunkClean.Add_Click({
+    if (@($junkCol | Where-Object { $_.Selected -and $_.Key -eq 'recycle' }).Count) {
+        Show-Confirm -Title 'Empty the Recycle Bin?' -Lead 'These will be cleaned up:' -Names @($junkCol | Where-Object { $_.Selected } | ForEach-Object Title) `
+            -Foot "Files in the Recycle Bin are gone for good after this. Everything else here is rebuilt automatically." -HoldText 'Hold to clean' -OnConfirm { Start-JunkClean }
+    } else { Start-JunkClean }
+})
+$ui.BtnWinCleanup.Add_Click({ Open-Thing 'cleanmgr.exe' })
+$ui.BtnPickFolder.Add_Click({
+    $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dlg.Description = 'Pick a folder or a whole drive to scan'; $dlg.SelectedPath = $cl.folder
+    if ($dlg.ShowDialog() -eq 'OK') { $cl.folder = $dlg.SelectedPath; $ui.FileFolder.Text = $cl.folder }
+})
+$ui.BtnFileScan.Add_Click({ if ($cl.job -and $cl.sync) { $cl.sync.cancel = $true } else { Start-FileScan } })
+$ui.BtnDupAuto.Add_Click({ foreach ($grp in $dupCol) { $first = $true; foreach ($it in $grp.Data) { if ($it.Flag) { $it.Selected = -not $first }; $first = $false } } })
+$ui.BtnFileRecycle.Add_Click({
+    $sel = @(Get-FileRows | Where-Object { $_.Selected -and $_.Flag })
+    if (-not $sel.Count) { return }
+    if ($cl.tab -eq 'dupes') {
+        foreach ($grp in $dupCol) { if (@($grp.Data | Where-Object { -not $_.Selected }).Count -eq 0) { Show-Toast "Keep at least one copy of $($grp.Title)" $Gly.Warn; return } }
+    }
+    Show-Confirm -Title $(if ($sel.Count -eq 1) { "Recycle $($sel[0].Title)?" } else { "Recycle $($sel.Count) files?" }) -Lead "These go to the Recycle Bin ($(Format-Bytes (($sel | Measure-Object Bytes -Sum).Sum))):" `
+        -Names @($sel | Select-Object -First 40 | ForEach-Object Title) -Foot 'Changed your mind? You can restore them from the Recycle Bin until you empty it.' -HoldText 'Hold to recycle' -OnConfirm { Invoke-RecycleSelected }
+})
+$ui.LargeList.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] { param($s, $e) $it = $e.OriginalSource.Tag; if ($it -is [Headroom.Item] -and $it.Path) { Start-Process explorer.exe "/select,`"$($it.Path)`"" } })
+$ui.DupList.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] { param($s, $e) $it = $e.OriginalSource.Tag; if ($it -is [Headroom.Item] -and $it.Path) { Start-Process explorer.exe "/select,`"$($it.Path)`"" } })
+
+# ================================================================== in-game overlay
+$OverlayXaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize" Focusable="False" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
+  <Border CornerRadius="11" Background="#C40A0E18" BorderBrush="#30FFFFFF" BorderThickness="1" Padding="12,7,14,8">
+    <StackPanel Orientation="Horizontal">
+      <Border Width="4" CornerRadius="2" Background="{DynamicResource Accent}" Margin="0,1,10,1"/>
+      <TextBlock Text="CPU" Foreground="#8A94AA" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center"/>
+      <TextBlock x:Name="OvCpu" Text="-" Foreground="White" FontWeight="Bold" Margin="5,0,14,0" MinWidth="34"/>
+      <TextBlock Text="RAM" Foreground="#8A94AA" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center"/>
+      <TextBlock x:Name="OvRam" Text="-" Foreground="White" FontWeight="Bold" Margin="5,0,14,0" MinWidth="34"/>
+      <TextBlock Text="GPU" Foreground="#8A94AA" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center"/>
+      <TextBlock x:Name="OvGpu" Text="-" Foreground="White" FontWeight="Bold" Margin="5,0,14,0" MinWidth="34"/>
+      <TextBlock Text="VRAM" Foreground="#8A94AA" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center"/>
+      <TextBlock x:Name="OvVram" Text="-" Foreground="White" FontWeight="Bold" Margin="5,0,14,0"/>
+      <TextBlock x:Name="OvClock" Foreground="#C9D1E2" FontWeight="SemiBold"/>
+    </StackPanel>
+  </Border>
+</Window>
+'@
+$ov = @{ gpu = @(); vram = @(); refreshed = [datetime]::MinValue; auto = $false }
+
+function Get-OverlayWindow {
+    if ($script:OverlayWin) { return $script:OverlayWin }
+    $w = [Windows.Markup.XamlReader]::Parse($OverlayXaml)
+    $w.Resources['Accent'] = $win.Resources['Accent'].PSObject.BaseObject
+    $w.Add_SourceInitialized({ param($s, $e) [Headroom.Overlay]::MakeClickThrough((New-Object Windows.Interop.WindowInteropHelper($s)).Handle) })
+    $w.Add_SizeChanged({ Set-OverlayPosition })
+    $script:OverlayWin = $w
+    $w
+}
+function Set-OverlayPosition {
+    $w = $script:OverlayWin; if (-not $w) { return }
+    $wa = [Windows.SystemParameters]::WorkArea; $m = 14
+    $pos = [string]$script:Cfg.overlayCorner
+    $w.Left = if ($pos -like '*L') { $wa.Left + $m } else { $wa.Right - $w.ActualWidth - $m }
+    $w.Top = if ($pos -like 'T*') { $wa.Top + $m } else { $wa.Bottom - $w.ActualHeight - $m }
+}
+function Update-GpuCounters {
+    try {
+        $cat = New-Object Diagnostics.PerformanceCounterCategory('GPU Engine')
+        $ov.gpu = @($cat.GetInstanceNames() | Where-Object { $_ -like '*engtype_3D' } | ForEach-Object { $pc = New-Object Diagnostics.PerformanceCounter('GPU Engine', 'Utilization Percentage', $_, $true); [void]$pc.NextValue(); $pc })
+        $cat2 = New-Object Diagnostics.PerformanceCounterCategory('GPU Adapter Memory')
+        $ov.vram = @($cat2.GetInstanceNames() | ForEach-Object { New-Object Diagnostics.PerformanceCounter('GPU Adapter Memory', 'Dedicated Usage', $_, $true) })
+    } catch { $ov.gpu = @(); $ov.vram = @() }
+    $ov.refreshed = Get-Date
+}
+function Set-OvText($tb, [double]$pct) {
+    $tb.Text = '{0:0}%' -f $pct
+    $tb.Foreground = if ($pct -ge 90) { $C.Rose } elseif ($pct -ge 75) { $C.Amber } else { [Windows.Media.Brushes]::White }
+}
+function Update-Overlay {
+    $w = $script:OverlayWin; if (-not $w -or -not $w.IsVisible) { return }
+    if (((Get-Date) - $ov.refreshed).TotalSeconds -gt 15) { Update-GpuCounters }
+    Set-OvText $w.FindName('OvCpu') $st.cpuT
+    Set-OvText $w.FindName('OvRam') $st.ramT
+    $g3d = 0.0; foreach ($pc in $ov.gpu) { try { $g3d += $pc.NextValue() } catch {} }
+    Set-OvText $w.FindName('OvGpu') ([math]::Min(100, $g3d))
+    $vr = 0.0; foreach ($pc in $ov.vram) { try { $vr = [math]::Max($vr, $pc.NextValue()) } catch {} }
+    $w.FindName('OvVram').Text = '{0:0.0} GB' -f ($vr / 1GB)
+    $w.FindName('OvClock').Text = (Get-Date).ToString('t')
+}
+function Show-Overlay([bool]$show) {
+    $w = Get-OverlayWindow
+    if ($show) { Update-GpuCounters; $w.Show(); Set-OverlayPosition; Update-Overlay; $ovTimer.Start() }
+    else { $w.Hide(); $ovTimer.Stop(); $ov.gpu = @(); $ov.vram = @() }
+}
+function Switch-Overlay { $w = Get-OverlayWindow; Show-Overlay (-not $w.IsVisible); $ov.auto = $false }
+
+$ovTimer = New-Object Windows.Threading.DispatcherTimer
+$ovTimer.Interval = [TimeSpan]::FromSeconds(1)
+$ovTimer.Add_Tick({
+    try {
+        # the gauges normally sample only while the main window is visible
+        if (-not ($win.IsVisible -and $win.WindowState -ne 'Minimized')) {
+            $st.ramT = 100 * (1 - [double]$ci.AvailablePhysicalMemory / [double]$ci.TotalPhysicalMemory)
+            if ($cpuCounter) { try { $st.cpuT = [math]::Min(100, $cpuCounter.NextValue()) } catch {} }
+        }
+        Update-Overlay
+    } catch { Write-ErrorLog $_ }
+})
+
+# Ctrl+Shift+H, through the main window's message loop
+try {
+$hk = (New-Object Windows.Interop.WindowInteropHelper($win)).EnsureHandle()
+$hwndSrc = [Windows.Interop.HwndSource]::FromHwnd($hk)
+$hwndSrc.AddHook([Windows.Interop.HwndSourceHook] {
+    param([IntPtr]$hwnd, [int]$msg, [IntPtr]$wParam, [IntPtr]$lParam, [ref]$handled)
+    if ($msg -eq 0x0312 -and $wParam.ToInt32() -eq 0x4852) { try { Switch-Overlay } catch { Write-ErrorLog $_ }; $handled.Value = $true }
+    [IntPtr]::Zero
+})
+$script:HotkeyOk = [Headroom.Hotkey]::RegisterHotKey($hk, 0x4852, 0x2 -bor 0x4 -bor 0x4000, 0x48)
+$script:HotkeyHwnd = $hk
+} catch { Write-ErrorLog $_ }
+
+function Register-OverlayGame([bool]$running) {
+    if ($running -and $script:Cfg.overlayAuto) { $ov.auto = $true; Show-Overlay $true }
+    elseif (-not $running -and $ov.auto) { $ov.auto = $false; Show-Overlay $false }
+}
+
+$ui.SetOverlay.IsChecked = [bool]$script:Cfg.overlayAuto
+$ui.SetOverlay.Add_Click({ $script:Cfg.overlayAuto = [bool]$ui.SetOverlay.IsChecked; Save-Config })
+foreach ($n in 'OvTL', 'OvTR', 'OvBL', 'OvBR') {
+    if ($ui[$n].Tag -eq $script:Cfg.overlayCorner) { $ui[$n].IsChecked = $true }
+    $ui[$n].Add_Checked({ $script:Cfg.overlayCorner = [string]$this.Tag; Save-Config; Set-OverlayPosition })
+}
+$ui.BtnOverlayTest.Add_Click({ Switch-Overlay })
+
+# ================================================================== updates (GitHub Releases)
+$UpdateCheckScript = {
+    param($repo)
+    $ErrorActionPreference = 'Stop'
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    try {
+        $r = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'Headroom-Updater'; Accept = 'application/vnd.github+json' } -TimeoutSec 20
+        $asset = @($r.assets | Where-Object { $_.name -eq 'Headroom.exe' })[0]
+        [pscustomobject]@{ Ok = $true; Tag = $r.tag_name; Name = $r.name; Notes = $r.body; Page = $r.html_url; Url = $asset.browser_download_url; Size = [long]$asset.size; Digest = $asset.digest }
+    } catch {
+        $code = 0; try { $code = [int]$_.Exception.Response.StatusCode } catch {}
+        [pscustomobject]@{ Ok = $false; NoRelease = ($code -eq 404); Error = $_.Exception.Message }
+    }
+}
+$UpdateDownloadScript = {
+    param($job)
+    $ErrorActionPreference = 'Stop'
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    try {
+        New-Item -ItemType Directory -Force (Split-Path $job.target) | Out-Null
+        Invoke-WebRequest $job.url -OutFile $job.target -Headers @{ 'User-Agent' = 'Headroom-Updater' } -UseBasicParsing -TimeoutSec 300
+        $f = Get-Item $job.target
+        if ($job.size -and $f.Length -ne $job.size) { throw "Download was incomplete ($($f.Length) of $($job.size) bytes)" }
+        if ($job.digest -match '^sha256:([0-9a-fA-F]{64})$') {
+            if ((Get-FileHash $job.target -Algorithm SHA256).Hash -ne $Matches[1].ToUpper()) { throw "Downloaded file didn't match GitHub's checksum" }
+        }
+        $job.ok = $true
+    } catch { $job.ok = $false; $job.error = $_.Exception.Message }
+    $job.finished = $true
+}
+
+$up = @{ job = $null; mode = ''; info = $null; manual = $false; sync = $null }
+$ui.AboutVersion.Text = if ($isExe) { "Headroom $AppVersion  -  updates come from github.com/$UpdateRepo" } else { "Headroom (running from the script - updates only work in Headroom.exe)" }
+$ui.SetAutoUpdate.IsChecked = [bool]$script:Cfg.autoUpdate
+$ui.SetAutoUpdate.Add_Click({ $script:Cfg.autoUpdate = [bool]$ui.SetAutoUpdate.IsChecked; Save-Config })
+
+function Test-Newer([string]$tag) {
+    try { return ([version](($tag -replace '^[vV]', '') -replace '[^0-9.].*$', '')) -gt ([version]$AppVersion) } catch { return $false }
+}
+function Start-UpdateCheck([bool]$manual) {
+    if ($up.job) { return }
+    $up.manual = $manual; $up.mode = 'check'
+    $ui.UpdateStatus.Text = 'Checking...'
+    $up.job = Start-Worker $UpdateCheckScript $UpdateRepo
+    $upTimer.Start()
+}
+function Complete-UpdateCheck($r) {
+    $script:Cfg.lastUpdateCheck = (Get-Date).ToString('o'); Save-Config
+    if (-not $r -or -not $r.Ok) {
+        $ui.UpdateStatus.Text = if ($r -and $r.NoRelease) { 'No releases published yet.' } else { "Couldn't reach GitHub." }
+        if ($r -and -not $r.NoRelease) { Write-ErrorLog ("Update check: " + $r.Error) }
+        return
+    }
+    if (-not (Test-Newer $r.Tag)) { $ui.UpdateStatus.Text = "You're up to date ($AppVersion)."; if ($up.manual) { Show-Toast "Headroom is up to date" $Gly.Check }; return }
+    $ui.UpdateStatus.Text = "Version $($r.Tag -replace '^v', '') is available."
+    if (-not $up.manual -and $script:Cfg.skipVersion -eq $r.Tag) { return }
+    $up.info = $r
+    $ui.UpdTitle.Text = "Headroom $($r.Tag -replace '^v', '') is here"
+    $ui.UpdSub.Text = "You have $AppVersion. What's new:"
+    $ui.UpdNotes.Text = if ($r.Notes) { ($r.Notes -replace '(?m)^#+\s*', '' -replace '\*\*', '' -replace '(?m)^[-*]\s+', [string][char]0x2022 + '  ').Trim() } else { 'Bug fixes and improvements.' }
+    $ui.UpdProgress.Visibility = 'Collapsed'; $ui.BtnUpdNow.IsEnabled = $true; $ui.BtnUpdLater.IsEnabled = $true
+    if (-not $r.Url) { $ui.BtnUpdNow.Content = 'Open download page' } else { $ui.BtnUpdNow.Content = 'Update now' }
+    $ui.UpdateOverlay.Visibility = 'Visible'
+    if (-not $win.IsVisible) { $script:TrayIcon.ShowBalloonTip(5000, 'Headroom update available', "Version $($r.Tag -replace '^v', '') is ready. Click to see what's new.", 'Info') }
+}
+function Start-UpdateInstall {
+    $r = $up.info
+    if (-not $r.Url -or -not $isExe) { Open-Thing $r.Page; $ui.UpdateOverlay.Visibility = 'Collapsed'; return }
+    $target = Join-Path $Here 'update\Headroom.exe'
+    $up.sync = [hashtable]::Synchronized(@{ url = $r.Url; size = $r.Size; digest = $r.Digest; target = $target; ok = $false; error = ''; finished = $false })
+    $up.mode = 'download'
+    $ui.UpdProgress.Text = 'Downloading...'; $ui.UpdProgress.Visibility = 'Visible'; $ui.BtnUpdNow.IsEnabled = $false; $ui.BtnUpdLater.IsEnabled = $false
+    $up.job = Start-Worker $UpdateDownloadScript $up.sync
+    $upTimer.Start()
+}
+function Complete-UpdateInstall {
+    if (-not $up.sync.ok) {
+        $ui.UpdProgress.Text = "Update failed: $($up.sync.error)"; $ui.BtnUpdLater.IsEnabled = $true; $ui.BtnUpdNow.IsEnabled = $true
+        Write-ErrorLog ("Update download: " + $up.sync.error); return
+    }
+    $exe = $env:HEADROOM_EXE
+    try {
+        # Windows lets a running program be renamed, so swap the files, start the new one, and quit.
+        $old = "$exe.old"
+        if (Test-Path $old) { Remove-Item $old -Force }
+        Rename-Item -LiteralPath $exe -NewName ([IO.Path]::GetFileName($old))
+        Copy-Item $up.sync.target $exe
+        Start-Process -FilePath $exe -ArgumentList '--updated'
+        Exit-Headroom
+    } catch {
+        Write-ErrorLog $_
+        if (-not (Test-Path $exe) -and (Test-Path "$exe.old")) { Rename-Item -LiteralPath "$exe.old" -NewName ([IO.Path]::GetFileName($exe)) }
+        $ui.UpdProgress.Text = "Couldn't replace Headroom.exe (is it in a protected folder?). Opening the download page instead."
+        Open-Thing $up.info.Page
+        $ui.BtnUpdLater.IsEnabled = $true
+    }
+}
+$upTimer = New-Object Windows.Threading.DispatcherTimer
+$upTimer.Interval = [TimeSpan]::FromMilliseconds(300)
+$upTimer.Add_Tick({
+    try {
+        if (-not $up.job -or -not $up.job.Handle.IsCompleted) { return }
+        $res = $null; try { $res = $up.job.PS.EndInvoke($up.job.Handle) } catch { Write-ErrorLog $_ }
+        Stop-Worker $up.job; $up.job = $null; $upTimer.Stop()
+        if ($up.mode -eq 'check') { Complete-UpdateCheck (@($res)[0]) } else { Complete-UpdateInstall }
+    } catch { Write-ErrorLog $_ }
+})
+$ui.BtnCheckUpdate.Add_Click({ Start-UpdateCheck $true })
+$ui.BtnUpdLater.Add_Click({ $ui.UpdateOverlay.Visibility = 'Collapsed'; if ($up.info) { $script:Cfg.skipVersion = $up.info.Tag; Save-Config } })
+$ui.BtnUpdNow.Add_Click({ Start-UpdateInstall })
+
+# check once a day, starting a little after launch
+$updDaily = New-Object Windows.Threading.DispatcherTimer
+$updDaily.Interval = [TimeSpan]::FromSeconds(25)
+$updDaily.Add_Tick({
+    try {
+        $updDaily.Interval = [TimeSpan]::FromHours(1)
+        if (-not $isExe -or -not $script:Cfg.autoUpdate) { return }
+        $last = [datetime]::MinValue; try { $last = [datetime]$script:Cfg.lastUpdateCheck } catch {}
+        if (((Get-Date) - $last).TotalHours -ge 24) { Start-UpdateCheck $false }
+    } catch { Write-ErrorLog $_ }
+})
+$updDaily.Start()
+try { Remove-Item (Join-Path $Here 'update') -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+
+# ================================================================== navigation for the new pages
+$ui.NavGames.Add_Checked({ Show-Page 'GamesPage'; if (-not $gm.all.Count) { Start-GamesScan } })
+$ui.NavCleanup.Add_Checked({ Show-Page 'CleanupPage'; Update-Drives; Show-CleanTab $cl.tab; if (-not $junkCol.Count -and -not $cl.job) { Start-JunkScan } })
+$ui.NavHealth.Add_Checked({ Show-Page 'HealthPage'; if (-not $healthCol.Count) { Start-HealthScan } })

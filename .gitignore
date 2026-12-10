@@ -1,0 +1,12 @@
+# built program and icon (made by build\build.ps1)
+Headroom.exe
+build/Headroom.ico
+
+# your own settings and data, created when Headroom runs
+headroom-config.json
+headroom-state.json
+headroom-errors.log
+play-history.json
+health-history.json
+update/
+*.old

@@ -462,6 +462,7 @@ function Complete-HealthScan($res) {
     $ui.HealthScore.Text = "$score"; Set-HealthArc ($score / 100)
     $ui.HealthTitle.Text = if ($bad + $warn -eq 0) { 'Your PC is in great shape' } elseif ($bad) { "$($bad + $warn) things are holding your PC back" } else { "$warn small things to improve" }
     $ui.HealthSub.Text = 'Red items cost the most performance. Fixes marked "How to fix" happen outside Windows (in the BIOS), so Headroom can only explain them.'
+    try { Save-HealthScore $score } catch { Write-ErrorLog $_ }
 }
 $hlTimer = New-Object Windows.Threading.DispatcherTimer
 $hlTimer.Interval = [TimeSpan]::FromMilliseconds(250)
@@ -624,10 +625,31 @@ function Start-JunkClean {
 }
 
 # ---- large files and duplicates
+# Files and folders Windows needs. They are never listed, so they can't be recycled by mistake.
+$Protect = @{
+    # whole folders skipped while scanning (matched against the folder's full path)
+    dir  = '^[A-Za-z]:\\(\$[^\\]*|Windows|System Volume Information|Recovery|Boot|EFI|PerfLogs|Config\.Msi|OneDriveTemp)$|\\(Windows|WinSxS|WindowsApps|System32|SysWOW64|\$Recycle\.Bin|ProgramData\\Microsoft|ProgramData\\Packages|AppData\\Local\\Microsoft|AppData\\Local\\Packages|AppData\\Roaming\\Microsoft)$'
+    # anywhere a path contains these, the file is off limits (used as a last check before recycling)
+    path = '^[A-Za-z]:\\(\$[^\\]*|Windows|System Volume Information|Recovery|Boot|EFI)\\|\\(WinSxS|WindowsApps|System32|SysWOW64)\\'
+    # system files by name: hibernation, page and swap files, boot files, your Windows profile
+    name = '^(hiberfil|pagefile|swapfile)\.sys$|^dumpstack\.log(\.tmp)?$|^(bootmgr|bootnxt|bootsect\.bak)$|^ntuser\.(dat|ini|pol)|^usrclass\.dat|^desktop\.ini$|^(iconcache|thumbcache).*\.db$'
+    # drivers and program libraries
+    ext  = '\.(sys|dll|drv|efi|mui|ocx|cpl)$'
+}
+function Test-ProtectedFile([string]$path) {
+    if ($path -match $Protect.path) { return $true }
+    $nm = [IO.Path]::GetFileName($path)
+    if ($nm -match $Protect.name -or $nm -match $Protect.ext) { return $true }
+    try { if ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::System) { return $true } } catch {}
+    $false
+}
+
 $FileScanScript = {
     param($job)
     $ErrorActionPreference = 'SilentlyContinue'
-    $skipDir = '\\(Windows|\$Recycle\.Bin|System Volume Information|WinSxS|WindowsApps)$'
+    $skipDir = $job.protect.dir
+    # System files (hiberfil.sys, pagefile.sys ...) and cloud-only files that aren't really on this PC are skipped
+    $skipAttr = 0x4 -bor 0x1000 -bor 0x400000   # System, Offline, RecallOnDataAccess
     $files = New-Object System.Collections.ArrayList
     $stack = New-Object System.Collections.Stack; $stack.Push($job.folder)
     $min = [long]$job.min
@@ -637,12 +659,14 @@ $FileScanScript = {
         try {
             foreach ($f in (New-Object IO.DirectoryInfo($d)).EnumerateFiles()) {
                 $job.scanned++
+                if ([int]$f.Attributes -band $skipAttr) { continue }
+                if ($f.Name -match $job.protect.name -or $f.Name -match $job.protect.ext) { continue }
                 if ($f.Length -ge $min) { [void]$files.Add([pscustomobject]@{ Path = $f.FullName; Bytes = $f.Length; Modified = $f.LastWriteTime; Created = $f.CreationTime }) }
             }
         } catch {}
         try {
             foreach ($sd in (New-Object IO.DirectoryInfo($d)).EnumerateDirectories()) {
-                if ($sd.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+                if ($sd.Attributes -band ([IO.FileAttributes]::ReparsePoint -bor [IO.FileAttributes]::System)) { continue }
                 if ($sd.FullName -match $skipDir) { continue }
                 if ($job.mode -eq 'dupes' -and $sd.FullName -match '\\(steamapps|Epic Games|XboxGames|Riot Games|Program Files( \(x86\))?|ProgramData|AppData|node_modules|\.git)$') { continue }
                 $stack.Push($sd.FullName)
@@ -712,8 +736,8 @@ function Show-CleanTab([string]$tab) {
     $ui.MinSizeBox.Visibility = if ($tab -eq 'large') { 'Visible' } else { 'Collapsed' }
     $ui.BtnDupAuto.Visibility = if ($tab -eq 'dupes') { 'Visible' } else { 'Collapsed' }
     $ui.FileFolder.Text = $cl.folder
-    if ($tab -eq 'large') { $ui.FileTitle.Text = 'Large files'; $ui.FileSub.Text = 'The biggest files in a folder. Game and program files are shown but locked so nothing breaks.' }
-    if ($tab -eq 'dupes') { $ui.FileTitle.Text = 'Duplicate files'; $ui.FileSub.Text = 'Files that are exactly the same, byte for byte (1 MB and bigger). Game, program and app folders are skipped.' }
+    if ($tab -eq 'large') { $ui.FileTitle.Text = 'Large files'; $ui.FileSub.Text = 'The biggest files in a folder. Windows system files (like hiberfil.sys and pagefile.sys) are never listed, and game and program files are locked so nothing breaks.' }
+    if ($tab -eq 'dupes') { $ui.FileTitle.Text = 'Duplicate files'; $ui.FileSub.Text = 'Files that are exactly the same, byte for byte (1 MB and bigger). Windows, game, program and app folders are skipped.' }
     if (-not $cl.job) { $ui.FileStatus.Text = if (($tab -eq 'large' -and $largeCol.Count) -or ($tab -eq 'dupes' -and $dupCol.Count)) { '' } else { 'Pick a folder (or a whole drive) and press Scan.' } }
     Update-FileTotal
 }
@@ -722,7 +746,7 @@ function Start-FileScan {
     if ($cl.job) { return }
     $mode = $cl.tab
     $min = if ($mode -eq 'dupes') { 1MB } elseif ($ui.Min250.IsChecked) { 250MB } elseif ($ui.Min5G.IsChecked) { 5GB } else { 1GB }
-    $sync = [hashtable]::Synchronized(@{ folder = $cl.folder; mode = $mode; min = $min; scanned = 0; current = ''; cancel = $false; finished = $false; result = $null })
+    $sync = [hashtable]::Synchronized(@{ folder = $cl.folder; mode = $mode; min = $min; scanned = 0; current = ''; cancel = $false; finished = $false; result = $null; protect = $Protect })
     $cl.sync = $sync; $cl.mode = $mode
     if ($mode -eq 'large') { $largeCol.Clear() } else { $dupCol.Clear() }
     $cl.job = Start-Worker $FileScanScript $sync
@@ -753,8 +777,9 @@ function Complete-FileScan {
 
 function Invoke-RecycleSelected {
     $sel = @(Get-FileRows | Where-Object { $_.Selected -and $_.Flag })
-    $ok = 0; $bytes = 0L
+    $ok = 0; $bytes = 0L; $kept = 0
     foreach ($it in $sel) {
+        if (Test-ProtectedFile $it.Path) { $kept++; $it.Selected = $false; continue }
         try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($it.Path, 'OnlyErrorDialogs', 'SendToRecycleBin'); $ok++; $bytes += $it.Bytes } catch { Write-ErrorLog $_ }
     }
     if ($cl.tab -eq 'large') { foreach ($it in $sel) { if (-not (Test-Path -LiteralPath $it.Path)) { [void]$largeCol.Remove($it) } } }
@@ -764,7 +789,9 @@ function Invoke-RecycleSelected {
             if ($grp.Data.Count -lt 2) { [void]$dupCol.Remove($grp) }
         }
     }
-    Show-Toast "Moved $ok files ($(Format-Bytes $bytes)) to the Recycle Bin" $Gly.Check
+    $msg = "Moved $ok files ($(Format-Bytes $bytes)) to the Recycle Bin"
+    if ($kept) { $msg += " - skipped $kept Windows file" + $(if ($kept -gt 1) { 's' } else { '' }) }
+    Show-Toast $msg $Gly.Check
     Update-Drives; Update-FileTotal
 }
 
@@ -1049,7 +1076,310 @@ $updDaily.Add_Tick({
 $updDaily.Start()
 try { Remove-Item (Join-Path $Here 'update') -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 
+# ================================================================== ping and network check
+# Runs in a worker: pings Cloudflare and Google, then lists apps with open internet connections.
+$NetScript = {
+    $ErrorActionPreference = 'SilentlyContinue'
+    $targets = @('1.1.1.1', '8.8.8.8')
+    $times = @{}; foreach ($t in $targets) { $times[$t] = New-Object System.Collections.ArrayList }
+    $sent = 0; $okCount = 0
+    $pinger = New-Object System.Net.NetworkInformation.Ping
+    for ($i = 1; $i -le 20; $i++) {
+        foreach ($t in $targets) {
+            $sent++
+            try { $rep = $pinger.Send($t, 1000); if ($rep -and $rep.Status -eq 'Success') { [void]$times[$t].Add([double]$rep.RoundtripTime); $okCount++ } } catch {}
+        }
+        if ($i -eq 3 -and $okCount -eq 0) { break }
+        Start-Sleep -Milliseconds 60
+    }
+    $all = @(); foreach ($t in $targets) { $all += @($times[$t]) }
+    $avg = if ($all.Count) { ($all | Measure-Object -Average).Average } else { 0 }
+    $jits = @()
+    foreach ($t in $targets) {
+        $arr = @($times[$t])
+        if ($arr.Count -ge 2) { $sum = 0.0; for ($k = 1; $k -lt $arr.Count; $k++) { $sum += [math]::Abs($arr[$k] - $arr[$k - 1]) }; $jits += $sum / ($arr.Count - 1) }
+    }
+    $jitter = if ($jits.Count) { ($jits | Measure-Object -Average).Average } else { 0 }
+    $loss = if ($sent) { 100.0 * ($sent - $okCount) / $sent } else { 100 }
+
+    # open connections, grouped by process
+    $pids = @{}
+    $conns = $null
+    try { $conns = @(Get-NetTCPConnection -State Established -ErrorAction Stop | Where-Object { $_.RemoteAddress -notmatch '^(127\.|::1$|0\.0\.0\.0)' } | ForEach-Object { [int]$_.OwningProcess }) } catch { $conns = $null }
+    if ($null -eq $conns) {
+        $conns = @(netstat -ano -p TCP | ForEach-Object { if ($_ -match '^\s*TCP\s+\S+\s+(\S+)\s+ESTABLISHED\s+(\d+)') { if ($Matches[1] -notmatch '^(127\.|\[::1\])') { [int]$Matches[2] } } })
+    }
+    foreach ($p in $conns) { if ($p -gt 0) { $pids[$p] = 1 + [int]$pids[$p] } }
+    $byName = @{}
+    foreach ($p in $pids.Keys) {
+        $proc = Get-Process -Id $p -ErrorAction SilentlyContinue
+        if (-not $proc) { continue }
+        $n = $proc.ProcessName
+        if (-not $byName[$n]) {
+            $desc = $null; $path = $null
+            try { $path = $proc.Path } catch {}
+            try { $desc = $proc.Description } catch {}
+            if (-not $desc) { $desc = $n }
+            $byName[$n] = [pscustomobject]@{ Name = $n; Title = $desc; Path = $path; Count = 0; Flag = $null }
+        }
+        $byName[$n].Count += $pids[$p]
+    }
+
+    # background downloaders
+    $flags = [ordered]@{
+        '^onedrive$' = @('OneDrive', 'syncing'); '^googledrivefs$' = @('Google Drive', 'syncing'); '^dropbox$' = @('Dropbox', 'syncing')
+        '^epicgameslauncher$' = @('Epic Games Launcher', 'may be downloading'); '^battle\.net$' = @('Battle.net', 'may be downloading')
+        '^(eadesktop|eabackgroundservice)$' = @('EA app', 'may be downloading'); '^(ubisoftconnect|upc)$' = @('Ubisoft Connect', 'may be downloading')
+        '^(qbittorrent|utorrent|bittorrent|transmission-qt|transmission-daemon|deluge|tixati|biglybt|azureus)$' = @('Torrent app', 'torrent')
+    }
+    $busy = New-Object System.Collections.ArrayList
+    foreach ($a in $byName.Values) {
+        foreach ($rx in $flags.Keys) { if ($a.Name -match $rx) { $a.Flag = $flags[$rx][1]; if ($a.Title -eq $a.Name) { $a.Title = $flags[$rx][0] }; [void]$busy.Add($flags[$rx][0]) } }
+    }
+    # Steam only counts when a game download is really being written
+    $steamApp = @($byName.Values | Where-Object { $_.Name -eq 'steam' })[0]
+    if ($steamApp -or (Get-Process steam -ErrorAction SilentlyContinue)) {
+        $libs = New-Object System.Collections.ArrayList
+        $root = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
+        if ($root) {
+            [void]$libs.Add($root)
+            $vdf = Join-Path $root 'steamapps\libraryfolders.vdf'
+            if (Test-Path $vdf) { foreach ($m in [regex]::Matches((Get-Content $vdf -Raw), '"path"\s+"([^"]+)"')) { [void]$libs.Add(($m.Groups[1].Value -replace '\\\\', '\')) } }
+        }
+        $since = (Get-Date).AddMinutes(-3); $dl = $false
+        foreach ($lib in ($libs | Select-Object -Unique)) {
+            $dir = Join-Path $lib 'steamapps\downloading'
+            if ((Test-Path $dir) -and (Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $since } | Select-Object -First 1)) { $dl = $true; break }
+        }
+        if ($dl) {
+            if (-not $steamApp) { $steamApp = [pscustomobject]@{ Name = 'steam'; Title = 'Steam'; Path = $null; Count = 0; Flag = $null }; $byName['steam'] = $steamApp }
+            $steamApp.Flag = 'downloading a game'; [void]$busy.Add('Steam')
+        }
+    }
+    $wu = @(Get-Process MoUsoCoreWorker, TiWorker, wuauclt -ErrorAction SilentlyContinue).Count -gt 0
+    if ($wu) { [void]$busy.Add('Windows Update') }
+
+    [pscustomobject]@{ Sent = $sent; Ok = $okCount; Avg = $avg; Jitter = $jitter; Loss = $loss; Apps = @($byName.Values); Busy = @($busy | Select-Object -Unique); WinUpdate = $wu }
+}
+
+$nt = @{ job = $null; ran = $false; prevDown = -1.0; prevUp = -1.0; prevAt = [datetime]::MinValue }
+$netAppsCol = & $NewCol
+$ui.NetApps.ItemsSource = $netAppsCol
+$netLook = @{
+    good = @('Great', '#2634D399', $C.Green); ok = @('OK', '#26FBBF24', $C.Amber); bad = @('Laggy', '#26FB7185', $C.Rose)
+    off = @('Offline', '#26FB7185', $C.Rose); wait = @('Testing...', '#1B2440', (New-Brush '#C9D1E2'))
+}
+function Set-NetGrade([string]$kind) {
+    $lk = $netLook[$kind]
+    $ui.NetGrade.Text = $lk[0]; $ui.NetGradeBox.Background = New-Brush $lk[1]; $ui.NetGrade.Foreground = $lk[2]
+}
+function Start-NetTest {
+    if ($nt.job) { return }
+    $nt.ran = $true
+    Set-NetGrade 'wait'
+    $ui.NetSub.Text = 'Pinging 1.1.1.1 (Cloudflare) and 8.8.8.8 (Google) twenty times each...'
+    $ui.BtnNetTest.IsEnabled = $false
+    $nt.job = Start-Worker $NetScript $null
+    $ntTimer.Start()
+}
+function Complete-NetTest($res) {
+    $ui.BtnNetTest.IsEnabled = $true
+    if (-not $res) { Set-NetGrade 'off'; $ui.NetSub.Text = "Couldn't run the test."; return }
+    if ($res.Ok -eq 0) {
+        Set-NetGrade 'off'; $ui.NetPing.Text = '-'; $ui.NetJitter.Text = '-'; $ui.NetLoss.Text = '100%'
+        $ui.NetSub.Text = "No replies from the internet. Check your cable or Wi-Fi (some networks block ping)."
+    } else {
+        $avg = [double]$res.Avg; $jit = [double]$res.Jitter; $loss = [double]$res.Loss
+        $ui.NetPing.Text = '{0:0} ms' -f $avg; $ui.NetJitter.Text = '{0:0} ms' -f $jit; $ui.NetLoss.Text = '{0:0.#}%' -f $loss
+        if ($avg -le 40 -and $jit -le 8 -and $loss -eq 0) { Set-NetGrade 'good'; $ui.NetSub.Text = 'Great for online games - your connection is quick and steady.' }
+        elseif ($avg -le 90 -and $jit -le 20 -and $loss -le 2) { Set-NetGrade 'ok'; $ui.NetSub.Text = 'Fine for most games. Fast shooters may feel a little delay.' }
+        else {
+            Set-NetGrade 'bad'
+            $ui.NetSub.Text = if ($loss -gt 2) { 'Some data is getting lost on the way, so games may rubber-band. A cable instead of Wi-Fi, or restarting the router, usually helps.' }
+                              elseif ($jit -gt 20) { 'Your ping jumps around a lot, so online games may stutter. Something may be using your internet (see below), or the Wi-Fi signal is weak.' }
+                              else { 'High ping - online games will feel delayed. A cable instead of Wi-Fi helps, and so does pausing big downloads.' }
+        }
+    }
+    $netAppsCol.Clear()
+    $border = New-Brush '#232D46'
+    foreach ($a in @($res.Apps | Where-Object { $_ } | Sort-Object @{ e = { [bool]$_.Flag }; Descending = $true }, @{ e = { [int]$_.Count }; Descending = $true } | Select-Object -First 16)) {
+        $cnt = [int]$a.Count
+        $extra = if ($cnt -eq 1) { '1 connection' } elseif ($cnt -gt 1) { "$cnt connections" } else { '' }
+        $tip = if ($a.Flag) { "$($a.Title) is $($a.Flag) - it can slow down online games" } else { "$($a.Title) ($($a.Name).exe)" }
+        $netAppsCol.Add((New-Item2 @{ Title = [string]$a.Title; Extra = $extra; Badge = [string]$a.Flag; Brush2 = $(if ($a.Flag) { $C.Amber } else { $border }); Image = (Get-IconSource ([string]$a.Path)); Detail = $tip; Key = [string]$a.Name }))
+    }
+    $busy = @($res.Busy | Where-Object { $_ })
+    if ($busy.Count) {
+        $names = if ($busy.Count -eq 1) { $busy[0] } else { ($busy[0..($busy.Count - 2)] -join ', ') + ' and ' + $busy[-1] }
+        $verb = if ($busy.Count -eq 1) { 'is' } else { 'are' }
+        $ui.NetWarn.Text = "$names $verb using your internet in the background. Pause or close $(if ($busy.Count -eq 1) { 'it' } else { 'them' }) before playing online for a steadier ping."
+        $ui.NetWarn.Visibility = 'Visible'
+    } else { $ui.NetWarn.Visibility = 'Collapsed' }
+}
+$ntTimer = New-Object Windows.Threading.DispatcherTimer
+$ntTimer.Interval = [TimeSpan]::FromMilliseconds(300)
+$ntTimer.Add_Tick({
+    try {
+        if (-not $nt.job -or -not $nt.job.Handle.IsCompleted) { return }
+        $res = $null; try { $res = @($nt.job.PS.EndInvoke($nt.job.Handle))[0] } catch { Write-ErrorLog $_ }
+        Stop-Worker $nt.job; $nt.job = $null; $ntTimer.Stop()
+        Complete-NetTest $res
+    } catch { Write-ErrorLog $_ }
+})
+$ui.BtnNetTest.Add_Click({ try { Start-NetTest } catch { Write-ErrorLog $_ } })
+
+# live download / upload speed from the network adapters (no perf counters: their names change with the Windows language)
+function Get-NetBytes {
+    $down = 0.0; $upB = 0.0
+    foreach ($nic in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+        try {
+            if ($nic.OperationalStatus -ne 'Up' -or $nic.NetworkInterfaceType -in 'Loopback', 'Tunnel') { continue }
+            if ($nic.Description -match 'Hyper-V|VMware|VirtualBox|WAN Miniport|Loopback') { continue }
+            $s = $nic.GetIPStatistics(); $down += $s.BytesReceived; $upB += $s.BytesSent
+        } catch {}
+    }
+    @($down, $upB)
+}
+function Format-Rate([double]$bps) { if ($bps -ge 1MB) { '{0:0.0} MB/s' -f ($bps / 1MB) } elseif ($bps -ge 1KB) { '{0:0} KB/s' -f ($bps / 1KB) } else { '0 KB/s' } }
+$netRateTimer = New-Object Windows.Threading.DispatcherTimer
+$netRateTimer.Interval = [TimeSpan]::FromSeconds(1)
+$netRateTimer.Add_Tick({
+    try {
+        if ($ui.HealthPage.Visibility -ne 'Visible' -or -not $win.IsVisible) { $netRateTimer.Stop(); return }
+        $b = Get-NetBytes; $now = Get-Date
+        if ($nt.prevDown -ge 0) {
+            $secs = [math]::Max(0.2, ($now - $nt.prevAt).TotalSeconds)
+            $ui.NetDown.Text = Format-Rate ([math]::Max(0, ($b[0] - $nt.prevDown) / $secs))
+            $ui.NetUp.Text = Format-Rate ([math]::Max(0, ($b[1] - $nt.prevUp) / $secs))
+        }
+        $nt.prevDown = $b[0]; $nt.prevUp = $b[1]; $nt.prevAt = $now
+    } catch { Write-ErrorLog $_; $netRateTimer.Stop() }
+})
+function Start-NetRates {
+    $b = Get-NetBytes; $nt.prevDown = $b[0]; $nt.prevUp = $b[1]; $nt.prevAt = Get-Date
+    $netRateTimer.Stop(); $netRateTimer.Start()
+}
+
+# ================================================================== health score history
+$HealthHistPath = Join-Path $Here 'health-history.json'
+function Read-HealthHistory {
+    if (Test-Path $HealthHistPath) { try { return @((Get-Content $HealthHistPath -Raw | ConvertFrom-Json) | ForEach-Object { $_ } | Where-Object { $_.date }) } catch { Write-ErrorLog $_ } }
+    @()
+}
+function Save-HealthScore([int]$score) {
+    $today = (Get-Date).ToString('yyyy-MM-dd')
+    $list = @(Read-HealthHistory | Where-Object { [string]$_.date -ne $today })
+    $list += [pscustomobject]@{ date = $today; score = $score }
+    $list = @($list | Sort-Object { [string]$_.date } | Select-Object -Last 90)
+    ConvertTo-Json -InputObject @($list) | Set-Content $HealthHistPath -Encoding UTF8
+    Update-HealthChart $list
+}
+function Update-HealthChart($list) {
+    $list = @($list)
+    $cv = $ui.HealthChart
+    $cv.Children.Clear()
+    if ($list.Count -lt 2) { $ui.HealthChartBox.Visibility = 'Collapsed'; return }
+    $ui.HealthChartBox.Visibility = 'Visible'
+    $w = $cv.Width; $h = $cv.Height
+    $scores = @($list | ForEach-Object { [double]$_.score })
+    $lo = [math]::Max(0, ($scores | Measure-Object -Minimum).Minimum - 10); $hi = [math]::Min(100, ($scores | Measure-Object -Maximum).Maximum + 10)
+    if ($hi - $lo -lt 1) { $hi = $lo + 1 }
+    $pts = New-Object Windows.Media.PointCollection
+    for ($i = 0; $i -lt $scores.Count; $i++) {
+        $x = 4 + $i * ($w - 8) / ($scores.Count - 1)
+        $y = $h - 4 - ($scores[$i] - $lo) / ($hi - $lo) * ($h - 8)
+        $pts.Add((New-Object Windows.Point($x, $y)))
+    }
+    $fillPts = New-Object Windows.Media.PointCollection
+    foreach ($p in $pts) { $fillPts.Add($p) }
+    $fillPts.Add((New-Object Windows.Point(($w - 4), $h))); $fillPts.Add((New-Object Windows.Point(4, $h)))
+    $area = New-Object Windows.Shapes.Polygon
+    $area.Points = $fillPts; $area.Opacity = 0.16
+    $area.SetResourceReference([Windows.Shapes.Shape]::FillProperty, 'Accent')
+    [void]$cv.Children.Add($area)
+    $line = New-Object Windows.Shapes.Polyline
+    $line.Points = $pts; $line.StrokeThickness = 2.2; $line.StrokeLineJoin = 'Round'; $line.StrokeStartLineCap = 'Round'; $line.StrokeEndLineCap = 'Round'
+    $line.SetResourceReference([Windows.Shapes.Shape]::StrokeProperty, 'Accent')
+    [void]$cv.Children.Add($line)
+    $last = $pts[$pts.Count - 1]
+    $dot = New-Object Windows.Shapes.Ellipse
+    $dot.Width = 8; $dot.Height = 8
+    $dot.SetResourceReference([Windows.Shapes.Shape]::FillProperty, 'Accent')
+    [Windows.Controls.Canvas]::SetLeft($dot, $last.X - 4); [Windows.Controls.Canvas]::SetTop($dot, $last.Y - 4)
+    [void]$cv.Children.Add($dot)
+    $diff = [int]($scores[-1] - $scores[0])
+    $since = ([datetime][string]$list[0].date).ToString('MMM d', [Globalization.CultureInfo]::InvariantCulture)
+    $ui.HealthChartCap.Text = if ($diff -gt 0) { "Up $diff points since $since" } elseif ($diff -lt 0) { "Down $(-$diff) points since $since" } else { "Steady since $since" }
+}
+try { Update-HealthChart (Read-HealthHistory) } catch { Write-ErrorLog $_ }
+
+# ================================================================== restart reminder
+function Invoke-RestartReminder([bool]$force) {
+    $today = (Get-Date).ToString('yyyy-MM-dd')
+    if (-not $force) {
+        if (-not $script:Cfg.restartReminder -or $st.gameName -or $script:Cfg.lastRestartRemind -eq $today) { return }
+    }
+    $days = [math]::Floor(((Get-Date) - (Get-CimInstance Win32_OperatingSystem).LastBootUpTime).TotalDays)
+    if ($force -and $days -lt 7) { $days = 9 }
+    if ($days -lt 7) { return }
+    $script:Cfg.lastRestartRemind = $today; Save-Config
+    if ($win.IsVisible -and ($win.IsActive -or $force)) { Show-Toast "Your PC has been on for $days days - a restart can make games smoother" ([string][char]0xE777) }
+    elseif ($script:TrayIcon) { $script:TrayIcon.ShowBalloonTip(6000, 'Time for a restart?', "Your PC has been on for $days days. A restart clears out memory and finishes updates, so games often run smoother.", 'Info') }
+}
+$restartTimer = New-Object Windows.Threading.DispatcherTimer
+$restartTimer.Interval = [TimeSpan]::FromSeconds(30)
+$restartTimer.Add_Tick({
+    try { $restartTimer.Interval = [TimeSpan]::FromMinutes(30); Invoke-RestartReminder $false } catch { Write-ErrorLog $_ }
+})
+if (-not $env:HEADROOM_SNAPSHOT) { $restartTimer.Start() }
+
+# ================================================================== what's new
+# Newest first. Keys are full versions; the card title uses major.minor plus the update's name.
+$Changelog = [ordered]@{
+    '2.2.0' = @{ Name = 'Fast Lane'; Notes = @(
+        'Ping and network check on the PC health page: your ping, jitter (how much it wobbles) and packet loss, graded Great / OK / Laggy.'
+        'Live download and upload speed, plus which apps are using the internet right now. Headroom warns you when OneDrive, a game launcher, a torrent app, Steam or Windows Update is downloading in the background.'
+        'Health score chart: Headroom remembers your PC health score each day and draws a little chart of how it changes.'
+        'Restart reminder: if your PC has been on for more than a week, Headroom suggests a restart - at most once a day, and never while you play. You can switch it off in Settings.'
+        'Safer Cleanup: the large files and duplicates scan now skips Windows system files, so they can never be picked by mistake.'
+        'This What''s new card. You can open it again any time from Settings > Help.'
+    ) }
+}
+function Get-NewsAction([string[]]$keysBefore, [string]$lastSeen, [string]$ver) {
+    if ($ver -eq '0.0.0') { return 'none' }
+    if ($keysBefore -notcontains 'lastSeenVersion') { return 'upgrade' }
+    if (-not $lastSeen) { return 'fresh' }
+    try { if ([version]$lastSeen -lt [version]$ver) { return 'show' } } catch { return 'show' }
+    'none'
+}
+function Show-News([string]$ver, [bool]$justUpdated) {
+    if (-not $Changelog.Contains($ver)) { $ver = @($Changelog.Keys)[0] }
+    $entry = $Changelog[$ver]
+    $mm = (($ver -split '\.')[0..1]) -join '.'
+    $ui.NewsTitle.Text = "What's new in Headroom $mm - $($entry.Name)"
+    $ui.NewsSub.Text = if ($justUpdated) { "Headroom just updated to $ver. Here's what changed:" } else { "Here's what came in version ${ver}:" }
+    $dotStr = [string][char]0x2022
+    $ui.NewsNotes.Text = (@($entry.Notes) | ForEach-Object { "$dotStr  $_" }) -join "`n`n"
+    $ui.NewsOverlay.Visibility = 'Visible'
+}
+$ui.BtnNewsOk.Add_Click({ $ui.NewsOverlay.Visibility = 'Collapsed' })
+$ui.BtnWhatsNew.Add_Click({ try { Show-News $AppVersion $false } catch { Write-ErrorLog $_ } })
+$win.Add_ContentRendered({
+    try {
+        if ($env:HEADROOM_SNAPSHOT) { return }
+        $act = Get-NewsAction $script:CfgKeysBefore ([string]$script:Cfg.lastSeenVersion) $AppVersion
+        if ($act -eq 'none') { return }
+        if ($act -eq 'upgrade') { $script:Cfg.tourDone = $true }
+        $script:Cfg.lastSeenVersion = $AppVersion; Save-Config
+        if ($act -ne 'fresh') { Show-News $AppVersion $true }
+    } catch { Write-ErrorLog $_ }
+})
+
 # ================================================================== navigation for the new pages
 $ui.NavGames.Add_Checked({ Show-Page 'GamesPage'; if (-not $gm.all.Count) { Start-GamesScan } })
 $ui.NavCleanup.Add_Checked({ Show-Page 'CleanupPage'; Update-Drives; Show-CleanTab $cl.tab; if (-not $junkCol.Count -and -not $cl.job) { Start-JunkScan } })
-$ui.NavHealth.Add_Checked({ Show-Page 'HealthPage'; if (-not $healthCol.Count) { Start-HealthScan } })
+$ui.NavHealth.Add_Checked({
+    Show-Page 'HealthPage'
+    if (-not $healthCol.Count) { Start-HealthScan }
+    try { if (-not $nt.ran) { Start-NetTest }; Start-NetRates } catch { Write-ErrorLog $_ }
+})

@@ -44,6 +44,7 @@ $ConfigDefaults = [ordered]@{
     alwaysKeep = @(); alwaysClose = @(); reopenedDuringGame = @(); autoRestarts = @(); migratedFromGameMode = $false
     removedApps = @(); accent = 'aurora'; overlayAuto = $true; overlayCorner = 'TR'
     autoUpdate = $true; lastUpdateCheck = ''; skipVersion = ''
+    restartReminder = $true; lastRestartRemind = ''; lastSeenVersion = ''; tourDone = $false
 }
 
 # ================================================================== danger zone (bloatware)
@@ -110,6 +111,7 @@ function Stop-Worker($w) {
 
 function Read-Config {
     $c = Get-Content $ConfigPath -Raw | ConvertFrom-Json
+    $script:CfgKeysBefore = @($c.PSObject.Properties.Name)
     foreach ($k in $ConfigDefaults.Keys) { if (-not ($c.PSObject.Properties.Name -contains $k)) { $c | Add-Member -NotePropertyName $k -NotePropertyValue $ConfigDefaults[$k] } }
     $script:Cfg = $c
 }
@@ -472,7 +474,8 @@ function Format-Size([double]$mb) { if ($mb -ge 1000) { '{0:0.0} GB' -f ($mb / 1
 function Show-Headroom([bool]$startHidden) {
     # Only one copy: if Headroom is already running, ask it to show itself and stop here.
     $created = $false
-    $script:InstanceMutex = New-Object Threading.Mutex($true, 'Local\HeadroomWindow', [ref]$created)
+    $mutexName = if ($env:HEADROOM_SNAPSHOT) { 'Local\HeadroomSnapshotTest' } else { 'Local\HeadroomWindow' }
+    $script:InstanceMutex = New-Object Threading.Mutex($true, $mutexName, [ref]$created)
     if (-not $created) {
         try { [Threading.EventWaitHandle]::OpenExisting('Local\HeadroomShow').Set() | Out-Null } catch {}
         return
@@ -1094,12 +1097,14 @@ function Show-Headroom([bool]$startHidden) {
     $ui.SetAutoOptimize.IsChecked = [bool]$script:Cfg.autoOptimizeOnGame
     $ui.SetOptPower.IsChecked = [bool]$script:Cfg.optimizeUsesPowerPlan
     $ui.SetTray.IsChecked = [bool]$script:Cfg.closeToTray
+    $ui.SetRestartRemind.IsChecked = [bool]$script:Cfg.restartReminder
     $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
     if ($isExe) { $ui.SetStartup.IsChecked = [bool](Get-ItemProperty $runKey -Name 'Headroom' -ErrorAction SilentlyContinue) }
     else { $ui.SetStartup.Visibility = 'Collapsed' }
 
     $settingSwitches = @{ SetAutoDetect = 'autoDetectGames'; SetBoost = 'boostGames'; SetGamePower = 'gamePowerPlan'
-                          SetAutoOptimize = 'autoOptimizeOnGame'; SetOptPower = 'optimizeUsesPowerPlan'; SetTray = 'closeToTray' }
+                          SetAutoOptimize = 'autoOptimizeOnGame'; SetOptPower = 'optimizeUsesPowerPlan'; SetTray = 'closeToTray'
+                          SetRestartRemind = 'restartReminder' }
     foreach ($kv in $settingSwitches.GetEnumerator()) {
         $ui[$kv.Key].Tag = $kv.Value
         $ui[$kv.Key].Add_Click({
@@ -1247,7 +1252,21 @@ function Show-Headroom([bool]$startHidden) {
                     30 { Save-Snap 'cleanup'; $ui.NavSettings.IsChecked = $true; $ui.SettingsPage.ScrollToEnd(); Show-Overlay $true }
                     33 { Save-Snap 'settings3'; $ow = $script:OverlayWin; $ow.UpdateLayout(); $rtb = New-Object Windows.Media.Imaging.RenderTargetBitmap([int]$ow.ActualWidth, [int]$ow.ActualHeight, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $rtb.Render($ow.Content); $enc = New-Object Windows.Media.Imaging.PngBitmapEncoder; $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($rtb)); $fs = [IO.File]::Create((Join-Path $env:HEADROOM_SNAPSHOT 'overlay.png')); $enc.Save($fs); $fs.Close(); Show-Overlay $false; $ui.NavGames.IsChecked = $true }
                     56 { Save-Snap 'games'; $ui.SortSize.IsChecked = $true }
-                    57 { Save-Snap 'games2' }
+                    57 { Save-Snap 'games2'; $ui.NavHealth.IsChecked = $true }
+                    62 { Save-Snap 'health2'; Invoke-RestartReminder $true }
+                    63 { Save-Snap 'restart'; Show-News '2.2.0' $true }
+                    64 { Save-Snap 'whatsnew'; $ui.NewsOverlay.Visibility = 'Collapsed'; $ui.NavSettings.IsChecked = $true; $ui.SetRestartRemind.BringIntoView() }
+                    65 { Save-Snap 'settings-restart'; $ui.BtnWhatsNew.BringIntoView() }
+                    66 { Save-Snap 'settings-help'; $ui.NavCleanup.IsChecked = $true; $ui.TabLarge.IsChecked = $true; $ui.Min250.IsChecked = $true; $cl.folder = "$env:SystemDrive\"; Show-CleanTab 'large'; $script:SnapWait = 0; Start-FileScan }
+                    67 {
+                        if ($cl.job -and $script:SnapWait++ -lt 150) { $script:SnapStep-- }
+                        else {
+                            Save-Snap 'cleanup-large'
+                            $bad = @($largeCol | Where-Object { Test-ProtectedFile $_.Path })
+                            "listed=$($largeCol.Count) protected=$($bad.Count) scanned=$($cl.sync.scanned) top=$(@($largeCol | Select-Object -First 5 | ForEach-Object { $_.Path }) -join ' | ')" | Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'protect-check.txt')
+                        }
+                    }
+                    { $_ -ge 58 -and $_ -le 61 } { }
                     { $_ -ge 22 -and $_ -le 55 } { }
                     default { $this.Stop(); Exit-Headroom }
                 }
@@ -1257,7 +1276,7 @@ function Show-Headroom([bool]$startHidden) {
         $snapTimer.Start()
     }
 
-    try { $script:ShowEvent = New-Object Threading.EventWaitHandle($false, 'AutoReset', 'Local\HeadroomShow') } catch {}
+    try { $script:ShowEvent = New-Object Threading.EventWaitHandle($false, 'AutoReset', $(if ($env:HEADROOM_SNAPSHOT) { 'Local\HeadroomSnapshotShow' } else { 'Local\HeadroomShow' })) } catch {}
     $tick.Start(); $showTimer.Start()
     if (-not $startHidden) { $win.Show() } else { [Headroom.Win32]::TrimMemory() }
     [void]$script:App.Run()

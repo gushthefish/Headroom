@@ -1,13 +1,3 @@
-# Your tabs, your way
-- **Move the tabs around.** Settings > Tabs has arrows to put the tabs at the top in whatever order you like.
-- **Hide the ones you don't use.** Never touch Danger zone? Switch it off and it's gone. Settings can't be hidden, so you can always get everything back.
-- **Pick where Headroom opens.** Want it to start on Games or PC health instead of Apps? You can now.
-
-# Games tab
-- **Three card sizes.** Compact fits way more games on screen, Big covers shows off the art. It's in Settings > Games tab.
-- **Hide games.** Point at a game and click the eye in its corner. Hidden games stop counting in the numbers at the top too. Changed your mind? Bring them back from Settings.
-
-# Small stuff
-- **Search in Settings.** Type something like "overlay" at the top and only the matching cards show up.
-- **Reset buttons.** Tabs, the Games tab, Game boost and the overlay each have one now, in case you mess something up.
-- **Find it in Windows search.** Headroom adds itself to your Start menu, so typing "headroom" finds it. There's a switch for it in Settings > Background if you don't want that.
+# Small fixes
+- **Start with Windows works again if you moved Headroom.** If you dragged Headroom.exe into another folder, Windows kept looking in the old spot and it never started with your PC. Now Headroom notices and fixes it the next time you open it.
+- **Network speed glitch.** The download and upload numbers on PC health could crash for a second when your connection reset. That's fixed.

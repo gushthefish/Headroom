@@ -1166,7 +1166,13 @@ function Show-Headroom([bool]$startHidden) {
     $ui.SetTray.IsChecked = [bool]$script:Cfg.closeToTray
     $ui.SetRestartRemind.IsChecked = [bool]$script:Cfg.restartReminder
     $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-    if ($isExe) { $ui.SetStartup.IsChecked = [bool](Get-ItemProperty $runKey -Name 'Headroom' -ErrorAction SilentlyContinue) }
+    if ($isExe) {
+        $runVal = (Get-ItemProperty $runKey -Name 'Headroom' -ErrorAction SilentlyContinue).Headroom
+        $ui.SetStartup.IsChecked = [bool]$runVal
+        # Headroom.exe was moved since "Start with Windows" was switched on: point Windows at where it is now
+        $runWant = "`"$env:HEADROOM_EXE`" --tray"
+        if ($runVal -and $runVal -ne $runWant) { try { Set-ItemProperty $runKey -Name 'Headroom' -Value $runWant } catch { Write-ErrorLog $_ } }
+    }
     else { $ui.SetStartup.Visibility = 'Collapsed' }
 
     $settingSwitches = @{ SetAutoDetect = 'autoDetectGames'; SetBoost = 'boostGames'; SetGamePower = 'gamePowerPlan'

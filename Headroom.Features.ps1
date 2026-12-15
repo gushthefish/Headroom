@@ -1559,8 +1559,8 @@ $netRateTimer.Add_Tick({
         $b = Get-NetBytes; $now = Get-Date
         if ($nt.prevDown -ge 0) {
             $secs = [math]::Max(0.2, ($now - $nt.prevAt).TotalSeconds)
-            $ui.NetDown.Text = Format-Rate ([math]::Max(0, ($b[0] - $nt.prevDown) / $secs))
-            $ui.NetUp.Text = Format-Rate ([math]::Max(0, ($b[1] - $nt.prevUp) / $secs))
+            $ui.NetDown.Text = Format-Rate ([math]::Max(0.0, ($b[0] - $nt.prevDown) / $secs))
+            $ui.NetUp.Text = Format-Rate ([math]::Max(0.0, ($b[1] - $nt.prevUp) / $secs))
         }
         $nt.prevDown = $b[0]; $nt.prevUp = $b[1]; $nt.prevAt = $now
     } catch { Write-ErrorLog $_; $netRateTimer.Stop() }
@@ -1646,6 +1646,10 @@ if (-not $env:HEADROOM_SNAPSHOT) { $restartTimer.Start() }
 # ================================================================== what's new
 # Newest first. Keys are full versions; the card title uses major.minor plus the update's name.
 $Changelog = [ordered]@{
+    '2.5.1' = @{ Name = 'Rearranged'; Notes = @(
+        'If you moved Headroom.exe to another folder, "Start with Windows" stopped working. Headroom now fixes that by itself when you open it.'
+        'Fixed a rare crash in the network speed readout on the PC health page.'
+    ) }
     '2.5.0' = @{ Name = 'Rearranged'; Notes = @(
         'Move the tabs at the top around, or hide the ones you never use. Settings > Tabs. Settings itself always stays.'
         'Pick which page Headroom opens on.'

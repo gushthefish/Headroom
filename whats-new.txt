@@ -1,3 +1,5 @@
-# Small fixes
-- **Start with Windows works again if you moved Headroom.** If you dragged Headroom.exe into another folder, Windows kept looking in the old spot and it never started with your PC. Now Headroom notices and fixes it the next time you open it.
-- **Network speed glitch.** The download and upload numbers on PC health could crash for a second when your connection reset. That's fixed.
+# Restore button fixes
+- **No more old numbers.** Restart your PC and Headroom would still say "Restore 15 apps" from last time, even though you hadn't optimized yet. Now it starts fresh.
+- **It notices when you open stuff yourself.** Open Discord again on your own and it drops off the Restore count.
+- **The number is real now.** It only counts apps Restore will open again, not little helpers like updaters.
+- **Restore opens the right apps.** Sometimes it mixed them up and could open a totally different app. That's fixed.

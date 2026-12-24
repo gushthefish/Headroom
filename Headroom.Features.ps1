@@ -1646,6 +1646,11 @@ if (-not $env:HEADROOM_SNAPSHOT) { $restartTimer.Start() }
 # ================================================================== what's new
 # Newest first. Keys are full versions; the card title uses major.minor plus the update's name.
 $Changelog = [ordered]@{
+    '2.5.2' = @{ Name = 'Rearranged'; Notes = @(
+        'After a restart, Headroom no longer says "Restore 15 apps" for things it closed last time.'
+        'If you open a closed app again yourself, it drops off the Restore count. The number only includes apps Restore will actually reopen.'
+        'Fixed Restore sometimes opening the wrong app.'
+    ) }
     '2.5.1' = @{ Name = 'Rearranged'; Notes = @(
         'If you moved Headroom.exe to another folder, "Start with Windows" stopped working. Headroom now fixes that by itself when you open it.'
         'Fixed a rare crash in the network speed readout on the PC health page.'

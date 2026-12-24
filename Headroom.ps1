@@ -181,13 +181,65 @@ function Set-Memory([string]$name, [string]$choice) {
 function Get-State {
     if (Test-Path $StatePath) { try { $s = Get-Content $StatePath -Raw | ConvertFrom-Json } catch { $s = $null } }
     if (-not $s) { $s = [pscustomobject]@{} }
-    foreach ($kv in @(@('optimized', $false), @('autoOptimized', $false), @('closed', @()), @('powerPrev', $null), @('freedMB', 0))) {
+    foreach ($kv in @(@('optimized', $false), @('autoOptimized', $false), @('closed', @()), @('powerPrev', $null), @('freedMB', 0), @('session', ''))) {
         if (-not ($s.PSObject.Properties.Name -contains $kv[0])) { $s | Add-Member -NotePropertyName $kv[0] -NotePropertyValue $kv[1] }
     }
     $s.closed = @($s.closed | Where-Object { $_ })
     $s
 }
 function Save-State($s) { $s.closed = [object[]]@($s.closed); $s | ConvertTo-Json -Depth 6 | Set-Content -Path $StatePath -Encoding UTF8 }
+
+# When you signed in to Windows (the start of this session's winlogon). Changes on every restart, shutdown
+# or sign-out, also with Fast Startup, where the "last boot" time stays the same.
+$script:SessionStamp = $null
+function Get-SessionStamp {
+    if ($null -eq $script:SessionStamp) {
+        $script:SessionStamp = ''
+        try {
+            $wl = Get-CimInstance Win32_Process -Filter "Name='winlogon.exe'" -Property SessionId, CreationDate -ErrorAction Stop | Where-Object { [int]$_.SessionId -eq $MySession } | Select-Object -First 1
+            if ($wl -and $wl.CreationDate) { $script:SessionStamp = [string]$wl.CreationDate.ToUniversalTime().Ticks }
+        } catch {}
+    }
+    $script:SessionStamp
+}
+
+# Apps closed before a restart or sign-out are old news: forget them.
+function Clear-OldSession {
+    $s = Get-State
+    if (-not $s.optimized -and -not @($s.closed).Count) { return }
+    $stamp = Get-SessionStamp
+    if (-not $stamp) { return }
+    $isOld = if ($s.session) { [string]$s.session -ne $stamp } else { (Get-Item $StatePath).LastWriteTimeUtc.Ticks -lt [long]$stamp }
+    if (-not $isOld) { return }
+    $s.optimized = $false; $s.autoOptimized = $false; $s.closed = @(); $s.freedMB = 0; $s.session = ''
+    Save-State $s
+    [void](Sync-PowerPlan $false)
+}
+
+# Which closed apps are still closed right now, and how many of those Restore can bring back.
+function Get-ClosedView($s, $procs) {
+    $live = @{}; foreach ($p in $procs) { $live[$p.ProcessName] = $true }
+    $still = @($s.closed | Where-Object { -not $_.back -and -not @($_.processes | Where-Object { $_ -and $live.ContainsKey([string]$_) }).Count })
+    $mb = 0.0; $known = $true
+    foreach ($it in $still) { if ($null -ne $it.ramMB) { $mb += [double]$it.ramMB } else { $known = $false } }
+    [pscustomobject]@{ Count = $still.Count; CanRestore = @($still | Where-Object { $_.relaunch -and $_.launch }).Count; FreedMB = $(if ($known) { $mb } else { [double]$s.freedMB }) }
+}
+
+# Notices apps that were opened again without Headroom (running for 20+ seconds, so quick background blips don't count).
+function Update-ReopenedApps($procs) {
+    $s = Get-State
+    if (-not @($s.closed).Count) { return }
+    $cut = (Get-Date).AddSeconds(-20); $changed = $false
+    foreach ($it in $s.closed) {
+        if ($it.back) { continue }
+        $names = @($it.processes | Where-Object { $_ })
+        $on = @($procs | Where-Object { $names -contains $_.ProcessName -and $(try { $_.StartTime -lt $cut } catch { $true }) })
+        if ($on.Count) { $it | Add-Member -NotePropertyName back -NotePropertyValue $true -Force; $changed = $true }
+    }
+    if ($changed) { Save-State $s }
+    # everything is open again: nothing left to restore
+    if (-not @($s.closed | Where-Object { -not $_.back }).Count) { [void](Invoke-Restore) }
+}
 
 # Carry over answers (and an unfinished session) from the old "Game Mode" version.
 function Invoke-Migration {
@@ -251,7 +303,7 @@ function Test-HighPowerActive { [bool](Get-State).powerPrev -or ((Get-ActivePowe
 function Get-SessionProcs { @(Get-Process | Where-Object { $_.SessionId -eq $MySession -and $_.Id -ne $PID }) }
 
 function Get-ProcPath($p) {
-    $k = $p.Id
+    $k = "$($p.Id)|$($p.ProcessName)"   # Windows reuses process ids, so the id alone could be another app's
     if ($script:PathCache.ContainsKey($k)) { return $script:PathCache[$k] }
     $path = $null; try { $path = $p.Path } catch {}
     if ($script:PathCache.Count -gt 3000) { $script:PathCache.Clear() }
@@ -473,17 +525,18 @@ function Invoke-Optimize($apps, [bool]$auto = $false) {
         }
         if ($a.PSObject.Properties['Bad'] -and $a.Bad) { [void]$failed.Add($a.Name) }
         $freed += $a.RamMB
-        if ($s.closed | Where-Object { $_.name -eq $a.Name }) { continue }
+        $s.closed = @($s.closed | Where-Object { $_.name -ne $a.Name })
         $s.closed += [pscustomobject]@{
             name = $a.Name; type = $a.Type; relaunch = [bool]$a.Relaunch
             launch = $(if ($a.Relaunch) { Resolve-LaunchCommand $a } else { $null })
-            processes = @($a.Procs | Sort-Object -Unique)
+            processes = @($a.Procs | Sort-Object -Unique); ramMB = $a.RamMB
         }
     }
     if ($respawned.Count) { Save-Config }
     $s.optimized = (@($s.closed).Count -gt 0)
     if ($auto) { $s.autoOptimized = $true }
     $s.freedMB = [double]$s.freedMB + $freed
+    $s.session = Get-SessionStamp
     Save-State $s
     [void](Sync-PowerPlan $script:GameRunning)
     [pscustomobject]@{ Count = $apps.Count - $respawned.Count; FreedMB = $freed; Failed = $failed; Respawned = $respawned }
@@ -503,7 +556,7 @@ function Invoke-Restore {
             if ($c.type -ne 'suggest') { $script:Cfg.reopenedDuringGame = @($script:Cfg.reopenedDuringGame) + $c.name }
             continue
         }
-        if (-not $c.relaunch -or -not $c.launch) { continue }
+        if ($c.back -or -not $c.relaunch -or -not $c.launch) { continue }
         try { if (Start-Quietly $c) { $reopened++; if ($names.Count) { [void]$watch.Add($names) } } } catch { Write-ErrorLog $_ }
     }
     Save-Config
@@ -572,7 +625,7 @@ function Show-Headroom([bool]$startHidden) {
     $ui.ListSafe.ItemsSource = $lists.suggest; $ui.ListAsk.ItemsSource = $lists.ask
     $ui.ListOther.ItemsSource = $lists.other;  $ui.ListKept.ItemsSource = $lists.kept; $ui.ListLocked.ItemsSource = $lists.locked
     $st = @{ suppress = $false; confirmed = @{}; choice = @{}; askRow = $null; quitting = $false; trayTipShown = $false; lastScan = [datetime]::MinValue
-             ram = 0.0; cpu = 0.0; ramT = 0.0; cpuT = 0.0; quiet = (New-Object System.Collections.ArrayList); boosted = @{}; gameName = $null }
+             ram = 0.0; cpu = 0.0; ramT = 0.0; cpuT = 0.0; quiet = (New-Object System.Collections.ArrayList); boosted = @{}; gameName = $null; closedKey = '' }
 
     # ---------------------------------------------------------- gauges
     # gauge styles: ring (thick circle), thin (thin circle), dial (speedometer, open at the bottom)
@@ -672,12 +725,18 @@ function Show-Headroom([bool]$startHidden) {
         $s = Get-State
         $sel = @(Get-SelectedRows)
         $selMB = ($sel | Measure-Object -Property RamMB -Sum).Sum
-        if ($s.optimized) {
-            if (-not $countTimer.IsEnabled) { $ui.HeroTitle.Text = 'Freed ' + (Format-Size $s.freedMB) }
-            $n = @($s.closed).Count
-            $ui.HeroSub.Text = if ($sel.Count) { "$n apps closed. $($sel.Count) more selected (" + (Format-Size $selMB) + ')' } else { "$n apps closed. Restore brings them back quietly, in the background." }
+        $view = Get-ClosedView $s (Get-SessionProcs)
+        $st.closedKey = "$($s.optimized)|$($view.Count)|$($view.CanRestore)"
+        if ($s.optimized -and $view.Count) {
+            if (-not $countTimer.IsEnabled) { $ui.HeroTitle.Text = 'Freed ' + (Format-Size $view.FreedMB) }
+            $n = $view.Count; $back = $view.CanRestore
+            $word = if ($n -eq 1) { '1 app closed.' } else { "$n apps closed." }
+            $ui.HeroSub.Text = if ($sel.Count) { "$word $($sel.Count) more selected (" + (Format-Size $selMB) + ')' }
+                               elseif (-not $back) { "$word Nothing here needs reopening." }
+                               elseif ($back -eq $n) { "$word Restore brings $(if ($n -eq 1) { 'it' } else { 'them' }) back quietly, in the background." }
+                               else { "$word Restore brings back $back. The rest are helpers you don't need open." }
             $ui.BtnRestore.Visibility = 'Visible'
-            $ui.BtnRestoreText.Text = "Restore $n apps"
+            $ui.BtnRestoreText.Text = if (-not $back) { 'Back to normal' } elseif ($back -eq 1) { 'Restore 1 app' } else { "Restore $back apps" }
             $ui.BtnOptimizeText.Text = 'Optimize more'
             $ui.BtnOptimize.IsEnabled = $sel.Count -gt 0
         } else {
@@ -847,7 +906,7 @@ function Show-Headroom([bool]$startHidden) {
         if (-not $rows.Count) { return }
         $ui.BtnOptimizeText.Text = 'Optimizing...'; $ui.BtnOptimize.IsEnabled = $false
         $win.Dispatcher.Invoke([Action] {}, [Windows.Threading.DispatcherPriority]::Render)
-        $before = (Get-State).freedMB
+        $before = (Get-ClosedView (Get-State) (Get-SessionProcs)).FreedMB
         $res = Invoke-Optimize ($rows | ForEach-Object { $_.Data }) $auto
         foreach ($r in $rows) { $st.choice.Remove($r.Name); $st.confirmed.Remove($r.Name) }
         $count.from = [double]$before; $count.to = [double]$before + $res.FreedMB; $count.t = 0; $countTimer.Start()
@@ -863,7 +922,7 @@ function Show-Headroom([bool]$startHidden) {
         $win.Dispatcher.Invoke([Action] {}, [Windows.Threading.DispatcherPriority]::Render)
         $res = Invoke-Restore
         Start-QuietWatch $res.Watch $res.Since
-        Show-Toast "Reopened $($res.Reopened) apps quietly in the background" $Gly.Undo
+        Show-Toast $(if (-not $res.Reopened) { 'Back to normal' } elseif ($res.Reopened -eq 1) { 'Reopened 1 app quietly in the background' } else { "Reopened $($res.Reopened) apps quietly in the background" }) $Gly.Undo
         Update-AppList
         Update-GameCard
     }
@@ -1100,11 +1159,15 @@ function Show-Headroom([bool]$startHidden) {
                 Update-CpuSample $procs
                 Update-Games $procs
                 Update-Gauges
+                Update-ReopenedApps $procs
+                $now = Get-State; $view = Get-ClosedView $now $procs
+                if ($st.closedKey -ne "$($now.optimized)|$($view.Count)|$($view.CanRestore)") { Update-Hero }
                 if ($ui.AppsPage.Visibility -eq 'Visible') { Update-RowNumbers $procs }
             } else {
                 $tick.Interval = [TimeSpan]::FromSeconds(4)
                 $script:CpuPrev = $null
                 Update-Games $procs
+                Update-ReopenedApps $procs
                 $bg.ticks++
                 if ($bg.ticks % 15 -eq 0) { [Headroom.Win32]::TrimMemory() }
             }
@@ -1406,6 +1469,14 @@ function Show-Headroom([bool]$startHidden) {
                         $ui.NavSettings.IsChecked = $true; $ui.SettingsSearch.Text = 'overlay'
                     }
                     117 { Save-Snap 'settings-search2'; $ui.SettingsSearch.Text = '' }
+                    118 {
+                        $ui.NavApps.IsChecked = $true; $s = Get-State; $s.optimized = $true; $s.session = Get-SessionStamp
+                        $s.closed = @(foreach ($nm in 'SnapOne', 'SnapTwo', 'SnapHelper', 'explorer') { [pscustomobject]@{ name = $nm; type = 'suggest'; relaunch = ($nm -ne 'SnapHelper'); launch = $(if ($nm -ne 'SnapHelper') { '"C:\none.exe"' } else { $null }); processes = @($nm); ramMB = 500 } })
+                        Save-State $s; Update-Hero
+                    }
+                    119 { Save-Snap 'restore-count'; "count: $($ui.BtnRestoreText.Text) / $($ui.HeroSub.Text)" | Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'restore.txt'); $s = Get-State; $s.closed = @($s.closed | Where-Object { $_.name -eq 'explorer' }); Save-State $s }
+                    { $_ -in 120, 121 } { }
+                    122 { Save-Snap 'restore-none'; "none left: button=$($ui.BtnRestore.Visibility) optimized=$((Get-State).optimized)" | Add-Content (Join-Path $env:HEADROOM_SNAPSHOT 'restore.txt') }
                     { $_ -ge 59 -and $_ -le 61 } { }
                     { $_ -ge 22 -and $_ -le 55 } { }
                     default { $this.Stop(); Exit-Headroom }
@@ -1427,6 +1498,7 @@ function Show-Headroom([bool]$startHidden) {
 Read-Config
 Invoke-Migration
 $script:GameRunning = $false
+try { Clear-OldSession } catch { Write-ErrorLog $_ }
 
 try {
     if ($Optimize) {

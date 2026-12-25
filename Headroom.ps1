@@ -54,7 +54,7 @@ $ConfigDefaults = [ordered]@{
     sounds = 'off'; discordStatus = $false; hiddenChecks = @()
     bgMode = 'still'; bgDim = 'medium'
     lightMode = 'dark'; myPresets = @()
-    language = 'en'
+    language = 'en'; breakEvery = 0
 }
 
 # ================================================================== danger zone (bloatware)
@@ -1097,7 +1097,7 @@ function Show-Headroom([bool]$startHidden) {
             try { Register-GameEnd; Register-OverlayGame $false } catch { Write-ErrorLog $_ }
             if ((Get-State).autoOptimized) { Invoke-UiRestore }
             Update-GameCard
-            Show-Toast "$name closed - power plan back to normal" $Gly.Check
+            Show-Toast $(if ($gt.closed -ge 1) { "$name closed - you played $(Format-Play $gt.closed)" } else { "$name closed - power plan back to normal" }) $Gly.Check
         }
     }
 

@@ -314,13 +314,13 @@ function Register-GameStart($proc) {
     $h = Read-History
     if (-not $h.PSObject.Properties[$st.playPath]) { $h | Add-Member -NotePropertyName $st.playPath -NotePropertyValue ([pscustomobject]@{ last = ''; minutes = 0 }) }
     $h.($st.playPath).last = (Get-Date).ToString('o'); Save-History $h
+    Start-PlayTime $st.playPath ([string]$st.gameName)
 }
 function Register-GameEnd {
+    $gt.closed = 0
     if (-not $st.playPath) { return }
-    $h = Read-History
-    $rec = $h.($st.playPath)
-    if ($rec) { $rec.last = (Get-Date).ToString('o'); $rec.minutes = [int]$rec.minutes + [int]((Get-Date) - $st.playStart).TotalMinutes; Save-History $h }
     $st.playPath = $null
+    Stop-PlayTime   # saves the minutes (Headroom.More.ps1)
 }
 
 # ================================================================== games library
@@ -590,17 +590,18 @@ $gmTimer.Add_Tick({
     } catch { Write-ErrorLog $_ }
 })
 
+function Start-GameItem($it) {
+    if (-not $it.Key) { Show-Toast "Open $($it.Title) from its launcher" $Gly.Info; return }
+    if ($it.Key.StartsWith('"')) { $parts = Split-Command $it.Key; Start-Process -FilePath $parts[0] -ArgumentList $parts[1] } else { Open-Thing $it.Key }
+    Show-Toast "Starting $($it.Title)..." $Gly.Game
+}
 $ui.GamesGrid.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] {
     param($s, $e)
     try {
         $b = $e.OriginalSource; $it = $b.Tag
         if ($it -isnot [Headroom.Item]) { return }
         switch ([string]$b.CommandParameter) {
-            'play' {
-                if (-not $it.Key) { Show-Toast "Open $($it.Title) from its launcher" $Gly.Info; return }
-                if ($it.Key.StartsWith('"')) { $parts = Split-Command $it.Key; Start-Process -FilePath $parts[0] -ArgumentList $parts[1] } else { Open-Thing $it.Key }
-                Show-Toast "Starting $($it.Title)..." $Gly.Game
-            }
+            'play' { Start-GameItem $it }
             'folder' { Open-Thing $it.Path }
             'rules' { Open-GameRules $it.Title $it.Path '' }
             'hide' { Set-GameHidden $it.Title $true; Show-Toast "Hid $($it.Title). Settings > Games tab brings it back" $Gly.Check }
@@ -1656,6 +1657,13 @@ if (-not $env:HEADROOM_SNAPSHOT) { $restartTimer.Start() }
 # ================================================================== what's new
 # Newest first. Keys are full versions; the card title uses major.minor plus the update's name.
 $Changelog = [ordered]@{
+    '3.2.0' = @{ Name = 'Game Time'; Notes = @(
+        'Game time. A new view on the Games tab that shows how long you played each day and which games got the most time.'
+        'Break reminders. Pick 1, 2 or 3 hours in Settings and Headroom shows a small message on top of your game.'
+        'Pick for me. Can''t decide what to play? Headroom picks one of your games.'
+        'When you close a game, Headroom tells you how long you played.'
+        'Play time is saved while you play now, so a crash doesn''t lose it. Time your PC spends asleep doesn''t count.'
+    ) }
     '3.1.0' = @{ Name = 'Every Word'; Notes = @(
         'Tips, the tour, app descriptions and pop-up messages are now in Spanish, Portuguese, French and German too.'
         'These notes are still in English.'

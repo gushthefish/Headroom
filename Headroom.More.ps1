@@ -740,6 +740,181 @@ foreach ($n in 'en', 'es', 'pt', 'fr', 'de') {
 }
 $ui.BtnLangRestart.Add_Click({ try { Restart-Headroom } catch { Write-ErrorLog $_ } })
 
+
+# ================================================================== game time (3.2)
+# One line per game per day in play-days.json. Counted in small steps, so a crash or power cut only loses a few minutes.
+$PlayDaysPath = Join-Path $Here 'play-days.json'
+$gt = @{ days = $null; path = ''; name = ''; tick = $null; secs = 0.0; run = 0.0; next = 0.0; ended = [datetime]::MinValue; closed = 0; range = 7; pick = $null; breakWin = $null }
+function Format-Play([int]$min) { if ($min -ge 60) { $pm = $min % 60; if ($pm) { "$([math]::Floor($min / 60)) h $pm min" } else { "$([math]::Floor($min / 60)) h" } } else { "$min min" } }
+function Get-PlayDays {
+    if ($null -eq $gt.days) {
+        $gt.days = New-Object System.Collections.ArrayList
+        if (Test-Path -LiteralPath $PlayDaysPath) {
+            try { foreach ($d in (Get-Content -LiteralPath $PlayDaysPath -Raw -Encoding UTF8 | ConvertFrom-Json)) { if ($d -and [string]$d.date -match '^\d{4}-\d\d-\d\d$') { [void]$gt.days.Add($d) } } }
+            catch { Write-ErrorLog $_; Copy-Item -LiteralPath $PlayDaysPath "$PlayDaysPath.old" -Force }
+        }
+    }
+    , $gt.days
+}
+function Save-PlayDays {
+    $from = (Get-Date).AddDays(-400).ToString('yyyy-MM-dd')
+    $keep = @((Get-PlayDays) | Where-Object { [string]$_.date -ge $from })
+    ConvertTo-Json -InputObject $keep -Depth 3 | Set-Content -LiteralPath "$PlayDaysPath.new" -Encoding UTF8
+    Move-Item -LiteralPath "$PlayDaysPath.new" $PlayDaysPath -Force
+}
+function Add-PlayTime([string]$path, [string]$name, [int]$min, [datetime]$day) {
+    if ($min -le 0 -or -not $path) { return }
+    $key = $day.ToString('yyyy-MM-dd'); $hit = $null
+    foreach ($d in (Get-PlayDays)) { if ($d.date -eq $key -and $d.path -eq $path) { $hit = $d; break } }
+    if ($hit) { $hit.min = [int]$hit.min + $min } else { [void](Get-PlayDays).Add([pscustomobject]@{ date = $key; game = $name; path = $path; min = $min }) }
+    Save-PlayDays
+    $h = Read-History; $rec = $h.$path
+    if ($rec) { $rec.last = (Get-Date).ToString('o'); $rec.minutes = [int]$rec.minutes + $min; Save-History $h }
+}
+function Save-PlaySoFar([bool]$last) {
+    $min = if ($last) { [int][math]::Round($gt.secs / 60) } else { [int][math]::Floor($gt.secs / 60) }
+    if ($min -gt 0) { $gt.secs = [math]::Max(0, $gt.secs - 60 * $min); Add-PlayTime $gt.path $gt.name $min $gt.tick }
+}
+function Step-PlayTime([datetime]$now) {
+    if (-not $gt.path) { return }
+    $sec = ($now - $gt.tick).TotalSeconds
+    if ($now.Date -ne $gt.tick.Date) { Save-PlaySoFar $false }
+    $gt.tick = $now
+    if ($sec -lt 0 -or $sec -gt 180) { return }   # the PC was asleep: that's not playing
+    $gt.secs += $sec; $gt.run += $sec
+    if ($gt.secs -ge 300) { Save-PlaySoFar $false }
+    $every = 60 * [int]$script:Cfg.breakEvery
+    if ($every -gt 0 -and $gt.run -ge $gt.next) { $gt.next = $gt.run + $every; Show-Break ([int][math]::Round($gt.run / 60)) }
+}
+function Start-PlayTime([string]$path, [string]$name) {
+    $now = Get-Date
+    if (($now - $gt.ended).TotalMinutes -gt 10) { $gt.run = 0.0; $gt.next = 60.0 * [int]$script:Cfg.breakEvery }   # a quick switch between games is still one session
+    $gt.path = $path; $gt.name = $name; $gt.tick = $now; $gt.secs = 0.0; $gt.start = $gt.run
+    $playTimer.Start()
+}
+function Stop-PlayTime {
+    if (-not $gt.path) { return }
+    $playTimer.Stop(); Step-PlayTime (Get-Date)
+    $gt.closed = [int][math]::Round(($gt.run - $gt.start) / 60)
+    Save-PlaySoFar $true
+    $gt.path = ''; $gt.ended = Get-Date
+    if ($ui.TimeCard.Visibility -eq 'Visible') { Update-GameTime }
+}
+$playTimer = New-Object Windows.Threading.DispatcherTimer
+$playTimer.Interval = [TimeSpan]::FromSeconds(30)
+$playTimer.Add_Tick({ try { Step-PlayTime (Get-Date) } catch { Write-ErrorLog $_ } })
+
+# --- the Game time view on the Games tab
+function Get-PlayTitle($d) {
+    $p = [string]$d.path
+    foreach ($it in $gm.all) { if ($it.Path -and $p.StartsWith($it.Path.ToLower().TrimEnd('\') + '\')) { return [string]$it.Title } }
+    if ($d.game) { [string]$d.game } else { [IO.Path]::GetFileNameWithoutExtension($p) }
+}
+function Update-GameTime {
+    $today = (Get-Date).Date; $cnt = [int]$gt.range
+    $byDay = @{}; $byGame = @{}
+    $from = $today.AddDays(1 - $cnt).ToString('yyyy-MM-dd')
+    foreach ($d in (Get-PlayDays)) {
+        $byDay[$d.date] = [int]$byDay[$d.date] + [int]$d.min
+        if ($d.date -ge $from) { $nm = Get-PlayTitle $d; $byGame[$nm] = [int]$byGame[$nm] + [int]$d.min }
+    }
+    $sum = 0; $prev = 0; $top = 1
+    for ($i = 0; $i -lt $cnt; $i++) {
+        $v = [int]$byDay[$today.AddDays(-$i).ToString('yyyy-MM-dd')]; $sum += $v; if ($v -gt $top) { $top = $v }
+        $prev += [int]$byDay[$today.AddDays(-$i - $cnt).ToString('yyyy-MM-dd')]
+    }
+    $row = 0; $i = if ($byDay[$today.ToString('yyyy-MM-dd')]) { 0 } else { 1 }
+    while ($byDay[$today.AddDays(-$i).ToString('yyyy-MM-dd')]) { $row++; $i++ }
+    $ui.TimeToday.Text = Format-Play ([int]$byDay[$today.ToString('yyyy-MM-dd')])
+    $ui.TimeSum.Text = Format-Play $sum; $ui.TimeSumCap.Text = "last $cnt days"
+    $ui.TimeStreak.Text = "$row"; $ui.TimeStreakCap.Text = if ($row -eq 1) { 'day in a row' } else { 'days in a row' }
+    $ui.TimeCompare.Text = if (-not $prev) { '' } elseif ($sum -gt $prev) { "$(Format-Play ($sum - $prev)) more than the $cnt days before" } elseif ($sum -lt $prev) { "$(Format-Play ($prev - $sum)) less than the $cnt days before" } else { "Same as the $cnt days before" }
+
+    $cul = [Globalization.CultureInfo]::GetCultureInfo($(if ([Headroom.Lang]::On) { $lng.now } else { 'en-US' }))
+    $ui.TimeBars.Children.Clear(); $ui.TimeBars.Columns = $cnt
+    for ($i = $cnt - 1; $i -ge 0; $i--) {
+        $day = $today.AddDays(-$i); $v = [int]$byDay[$day.ToString('yyyy-MM-dd')]
+        $cell = New-Object Windows.Controls.StackPanel; $cell.VerticalAlignment = 'Bottom'; $cell.Background = [Windows.Media.Brushes]::Transparent
+        $cell.ToolTip = "$($day.ToString('ddd d MMM', $cul)): $(Format-Play $v)"
+        $bar = New-Object Windows.Controls.Border
+        $bar.Height = if ($v) { [math]::Max(5, 104 * $v / $top) } else { 3 }
+        $bar.CornerRadius = New-Object Windows.CornerRadius($(if ($v) { 4 } else { 1.5 })); $gap = if ($cnt -gt 7) { 2 } else { 10 }; $bar.Margin = New-Object Windows.Thickness($gap, 0, $gap, 0)
+        $bar.MaxWidth = 64; if ($v) { $bar.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, 'Accent') } else { $bar.Background = New-Brush '#1F2840' }
+        $lab = New-Object Windows.Controls.TextBlock; $lab.FontSize = 11; $lab.HorizontalAlignment = 'Center'; $lab.Margin = New-Object Windows.Thickness(0, 6, 0, 0)
+        $lab.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Muted')
+        $lab.Text = if ($cnt -le 7) { $day.ToString('ddd', $cul) } elseif ($i % 5 -eq 0) { "$($day.Day)" } else { ' ' }
+        [void]$cell.Children.Add($bar); [void]$cell.Children.Add($lab); [void]$ui.TimeBars.Children.Add($cell)
+    }
+    $rows = @($byGame.GetEnumerator() | Sort-Object @{ Expression = 'Value'; Descending = $true }, Name | Select-Object -First 12)
+    $big = if ($rows.Count) { [math]::Max(1, $rows[0].Value) } else { 1 }
+    $ui.TimeList.ItemsSource = @($rows | ForEach-Object { New-Item2 @{ Title = $_.Name; Extra = (Format-Play $_.Value); Number = [math]::Max(5, [math]::Round(260 * $_.Value / $big)) } })
+    $any = (Get-PlayDays).Count -gt 0
+    $ui.TimeEmpty.Visibility = if ($rows.Count) { 'Collapsed' } else { 'Visible' }
+    $ui.TimeEmpty.Text = if ($any) { "Nothing played in the last $cnt days." } else { 'Nothing here yet. Play something while Headroom is running and it shows up here.' }
+    $ui.BtnTimeClear.Visibility = if ($any) { 'Visible' } else { 'Collapsed' }
+}
+function Show-GamesView([bool]$time) {
+    $ui.LibCard.Visibility = if ($time) { 'Collapsed' } else { 'Visible' }; $ui.TimeCard.Visibility = if ($time) { 'Visible' } else { 'Collapsed' }
+    if ($time) { if ($gt.path) { Save-PlaySoFar $false }; Update-GameTime }
+}
+$ui.ViewLib.Add_Checked({ try { Show-GamesView $false } catch { Write-ErrorLog $_ } })
+$ui.ViewTime.Add_Checked({ try { Show-GamesView $true } catch { Write-ErrorLog $_ } })
+$ui.NavGames.Add_Checked({ try { if ($ui.ViewTime.IsChecked) { Show-GamesView $true } } catch { Write-ErrorLog $_ } })
+$ui.Time_7.Add_Checked({ try { $gt.range = 7; Update-GameTime } catch { Write-ErrorLog $_ } })
+$ui.Time_30.Add_Checked({ try { $gt.range = 30; Update-GameTime } catch { Write-ErrorLog $_ } })
+function Clear-PlayDays { $gt.days = New-Object System.Collections.ArrayList; Save-PlayDays; Update-GameTime }
+$ui.BtnTimeClear.Add_Click({
+    try { Show-Confirm -Title 'Clear your game time?' -Lead 'This forgets how long you played each day:' -Names @('Game time') -Foot 'Your games and their last-played dates stay.' -Warn "You can't undo this." -HoldText 'Hold to clear' -OnConfirm { Clear-PlayDays } } catch { Write-ErrorLog $_ }
+})
+
+# --- break reminder: a small message on top of the game (Windows hides normal notifications while you play)
+$BreakXaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize" Focusable="False" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
+  <Border CornerRadius="14" Background="#EE0A0E18" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="22,14">
+    <StackPanel>
+      <TextBlock x:Name="BreakTitle" Foreground="White" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+      <TextBlock x:Name="BreakText" Foreground="#B9C3DA" Margin="0,3,0,0" HorizontalAlignment="Center"/>
+    </StackPanel>
+  </Border>
+</Window>
+'@
+$breakTimer = New-Object Windows.Threading.DispatcherTimer
+$breakTimer.Interval = [TimeSpan]::FromSeconds(12)
+$breakTimer.Add_Tick({ try { $breakTimer.Stop(); if ($gt.breakWin) { $gt.breakWin.Close(); $gt.breakWin = $null } } catch { Write-ErrorLog $_ } })
+function Show-Break([int]$min) {
+    if ($gt.breakWin) { $gt.breakWin.Close() }
+    $w = [Windows.Markup.XamlReader]::Parse($BreakXaml); $gt.breakWin = $w
+    $w.FindName('BreakTitle').Text = [Headroom.Lang]::T("You've been playing for $(Format-Play $min)")
+    $w.FindName('BreakText').Text = [Headroom.Lang]::T('Good time for a quick break. Stretch, get some water.')
+    $w.Add_SourceInitialized({ param($s, $e) [Headroom.Overlay]::MakeClickThrough((New-Object Windows.Interop.WindowInteropHelper($s)).Handle) })
+    $w.WindowStartupLocation = 'Manual'; $w.Left = -9000; $w.Top = 0; $w.Show()
+    if (-not $env:HEADROOM_SNAPSHOT) { $wa = [Windows.SystemParameters]::WorkArea; $w.Left = $wa.Left + ($wa.Width - $w.ActualWidth) / 2; $w.Top = $wa.Top + 70 }
+    $breakTimer.Stop(); $breakTimer.Start()
+    Invoke-Chime 'restore'
+}
+if ([int]$script:Cfg.breakEvery -notin 0, 60, 120, 180) { $script:Cfg.breakEvery = 0 }
+$ui["Brk_$([int]$script:Cfg.breakEvery)"].IsChecked = $true
+foreach ($n in 0, 60, 120, 180) {
+    $ui["Brk_$n"].Add_Checked({ try { $script:Cfg.breakEvery = [int]([string]$this.Name).Substring(4); $gt.next = $gt.run + 60.0 * $script:Cfg.breakEvery; Save-Config } catch { Write-ErrorLog $_ } })
+}
+$ui.BtnBreakTest.Add_Click({ try { Show-Break $(if ([int]$script:Cfg.breakEvery) { [int]$script:Cfg.breakEvery } else { 60 }) } catch { Write-ErrorLog $_ } })
+
+# --- pick a game for me
+function Select-RandomGame {
+    $hid = @($script:Cfg.hiddenGames); $can = @($gm.all | Where-Object { $_.Key -and $hid -notcontains [string]$_.Title })
+    if ($can.Count -gt 1 -and $gt.pick) { $can = @($can | Where-Object { $_.Title -ne $gt.pick.Title }) }
+    if (-not $can.Count) { Show-Toast $(if ($gm.job) { 'Still looking for your games. Try again in a second' } else { 'No games to pick from' }) $Gly.Info; return }
+    $it = $can | Get-Random; $gt.pick = $it
+    $ui.PickTitle.Text = $it.Title; $ui.PickSub.Text = $it.Sub; $ui.PickImage.Source = $it.Image
+    $ui.PickGlyph.Visibility = if ($it.Image) { 'Collapsed' } else { 'Visible' }
+    $ui.PickOverlay.Visibility = 'Visible'
+}
+$ui.BtnGamePick.Add_Click({ try { Select-RandomGame } catch { Write-ErrorLog $_ } })
+$ui.BtnPickAgain.Add_Click({ try { Select-RandomGame } catch { Write-ErrorLog $_ } })
+$ui.BtnPickClose.Add_Click({ $ui.PickOverlay.Visibility = 'Collapsed' })
+$ui.BtnPickPlay.Add_Click({ try { $ui.PickOverlay.Visibility = 'Collapsed'; Start-GameItem $gt.pick } catch { Write-ErrorLog $_ } })
 # ================================================================== snapshot steps for these features (test only)
 function Write-SnapLine([string]$text) { Add-Content (Join-Path $env:HEADROOM_SNAPSHOT 'more.txt') $text }
 function Step-MoreSnap([int]$n) {
@@ -894,6 +1069,44 @@ function Step-MoreSnap([int]$n) {
         187 { Save-Snap '31-tour'; $ui.TourOverlay.Visibility = 'Collapsed'; $ui.NavDanger.IsChecked = $true; $script:SnapWait = 0 }
         188 { if ($script:SnapWait++ -lt 8) { $script:SnapStep--; return $true }; Save-Snap '31-danger'; $ui.NavSettings.IsChecked = $true; $win.UpdateLayout(); $ui.RulesList.BringIntoView() }
         189 { Save-Snap '31-apprules'; if ([Headroom.Lang]::On) { Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'missed.txt') @([Headroom.Lang]::Missed) -Encoding UTF8 } }
+        190 {
+            $ui.NavGames.IsChecked = $true; $script:SnapWait = 0; $gt.days = New-Object System.Collections.ArrayList; $ui.ViewTime.IsChecked = $true
+        }
+        191 {
+            if (($gm.job -or -not $gm.all.Count) -and $script:SnapWait++ -lt 60) { $script:SnapStep--; return $true }
+            Save-Snap '32-empty'
+            $gi = @($gm.all | Where-Object { $_.Path })[0]; $pa = $gi.Path.ToLower() + '\bin\game.exe'; $t0 = (Get-Date).Date
+            foreach ($i in 0, 1, 2, 4, 6, 9, 15, 24) { Add-PlayTime $pa 'Wrong name' (35 + 20 * $i) $t0.AddDays(-$i); Add-PlayTime 'c:\other\thing.exe' 'Other thing' (12 + $i) $t0.AddDays(-$i) }
+            Add-PlayTime $pa 'Wrong name' 5 $t0
+            Update-GameTime
+            Write-SnapLine "time today=$($ui.TimeToday.Text) (want 52 min) week=$($ui.TimeSum.Text) (want 8 h 33 min) streak=$($ui.TimeStreak.Text) (want 3) compare=$($ui.TimeCompare.Text) (want 4 h 37 min more) first=$($ui.TimeList.ItemsSource[0].Title -eq $gi.Title)"
+        }
+        192 { Save-Snap '32-week'; $ui.Time_30.IsChecked = $true }
+        193 {
+            Save-Snap '32-month'; Write-SnapLine "month=$($ui.TimeSum.Text) (want 27 h 42 min)"
+            $gt.days = $null; Write-SnapLine "reload days=$((Get-PlayDays).Count) (want 16)"
+            # a pretend session: 7 minutes, asleep for an hour, then 2 more minutes, with a crash check after 5
+            Start-PlayTime 'c:\pretend\p.exe' 'Pretend'; $playTimer.Stop(); $t1 = (Get-Date).Date.AddHours(12); $gt.tick = $t1
+            1..14 | ForEach-Object { Step-PlayTime $t1.AddSeconds(30 * $_) }
+            $mid = @(Get-Content $PlayDaysPath -Raw | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.game -eq 'Pretend' })[0].min
+            $t2 = $t1.AddMinutes(67); Step-PlayTime $t2; 1..4 | ForEach-Object { Step-PlayTime $t2.AddSeconds(30 * $_) }
+            $gt.tick = Get-Date; Stop-PlayTime
+            $all = @(Get-Content $PlayDaysPath -Raw | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.game -eq 'Pretend' })
+            Write-SnapLine "session saved mid=$mid (want 5) end=$(($all | Measure-Object min -Sum).Sum) (want 9) closed=$($gt.closed) (want 9)"
+            # over midnight: 3 minutes before, 2 after
+            $gt.ended = [datetime]::MinValue; Start-PlayTime 'c:\pretend\m.exe' 'Midnight'; $playTimer.Stop(); $t3 = (Get-Date).Date.AddDays(-1).AddHours(23).AddMinutes(57); $gt.tick = $t3
+            1..10 | ForEach-Object { Step-PlayTime $t3.AddSeconds(30 * $_) }; Save-PlaySoFar $true; $gt.path = ''
+            Write-SnapLine "midnight: $(@((Get-PlayDays) | Where-Object { $_.game -eq 'Midnight' } | ForEach-Object { "$($_.min)" }) -join '+') (want 2+3 or 3+2)"
+            # breaks: every hour, 125 minutes
+            $script:SnapBreaks = 0; $ui.Brk_60.IsChecked = $true; $gt.ended = [datetime]::MinValue; Start-PlayTime 'c:\pretend\b.exe' 'Breaks'; $playTimer.Stop(); $t4 = (Get-Date).Date.AddHours(8); $gt.tick = $t4
+            $seen = @(); $lastW = $null; 1..125 | ForEach-Object { Step-PlayTime $t4.AddMinutes($_); if ($gt.breakWin -and $gt.breakWin -ne $lastW) { $lastW = $gt.breakWin; $seen += "$($_)" } }
+            Write-SnapLine "breaks at minutes $($seen -join ',') (want 60,120) text=$($gt.breakWin.FindName('BreakTitle').Text)"; $gt.path = ''
+            $bw = $gt.breakWin; $bw.UpdateLayout(); $rt = New-Object Windows.Media.Imaging.RenderTargetBitmap([int]$bw.ActualWidth, [int]$bw.ActualHeight, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $rt.Render($bw.Content); $en = New-Object Windows.Media.Imaging.PngBitmapEncoder; $en.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($rt)); $fs = [IO.File]::Create((Join-Path $env:HEADROOM_SNAPSHOT '32-break.png')); $en.Save($fs); $fs.Close(); $bw.Close(); $gt.breakWin = $null; $breakTimer.Stop()
+            $ui.ViewLib.IsChecked = $true; Select-RandomGame; $p1 = $gt.pick.Title; Select-RandomGame; Write-SnapLine "pick changes=$($p1 -ne $gt.pick.Title)"
+        }
+        194 { Save-Snap '32-pick'; $ui.PickOverlay.Visibility = 'Collapsed' }
+        195 { Save-Snap '32-library'; Clear-PlayDays; Write-SnapLine "cleared: $((Get-PlayDays).Count) file=$((Get-Content $PlayDaysPath -Raw).Trim())"; $gt.days = $null; Write-SnapLine "after reload: $((Get-PlayDays).Count)"; $ui.NavSettings.IsChecked = $true; $win.UpdateLayout(); $ui.BreakCard.BringIntoView() }
+        196 { Save-Snap '32-breakcard'; if ([Headroom.Lang]::On) { Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'missed.txt') @([Headroom.Lang]::Missed) -Encoding UTF8 } }
         default { return $false }
     }
     $true

@@ -1667,6 +1667,24 @@
             </StackPanel>
           </Border>
 
+          <Border x:Name="BreakCard" Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14" Tag="break breaks reminder rest pause play time hours game time">
+            <StackPanel>
+              <TextBlock Text="Break reminder" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold"/>
+              <TextBlock Text="A small message on top of your game after you've played for a while. It goes away by itself. Works in windowed and borderless games." Foreground="{StaticResource Muted}" Margin="0,3,0,16" TextWrapping="Wrap"/>
+              <StackPanel Orientation="Horizontal">
+                <Border CornerRadius="10" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1" Padding="3">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="Brk_0" GroupName="brk" Style="{StaticResource Seg}" Content="Off"/>
+                    <RadioButton x:Name="Brk_60" GroupName="brk" Style="{StaticResource Seg}" Content="Every hour"/>
+                    <RadioButton x:Name="Brk_120" GroupName="brk" Style="{StaticResource Seg}" Content="Every 2 hours"/>
+                    <RadioButton x:Name="Brk_180" GroupName="brk" Style="{StaticResource Seg}" Content="Every 3 hours"/>
+                  </StackPanel>
+                </Border>
+                <Button x:Name="BtnBreakTest" Style="{StaticResource Link}" Content="Show me" Margin="14,0,0,0" VerticalAlignment="Center"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
           <Border x:Name="DiscordCard" Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14" Tag="discord status rich presence playing">
             <StackPanel>
               <TextBlock Text="Discord" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,14"/>
@@ -1745,6 +1763,12 @@
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="Your games" FontFamily="{StaticResource Display}" FontSize="20" FontWeight="SemiBold"/>
               <TextBlock x:Name="GamesHint" Text="Looking through Steam, Epic, Riot, Xbox, GOG, Ubisoft, EA and Roblox..." Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+              <Border CornerRadius="10" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1" Padding="3" HorizontalAlignment="Left" Margin="0,12,0,0">
+                <StackPanel Orientation="Horizontal">
+                  <RadioButton x:Name="ViewLib" GroupName="gview" Style="{StaticResource Seg}" Content="My games" IsChecked="True"/>
+                  <RadioButton x:Name="ViewTime" GroupName="gview" Style="{StaticResource Seg}" Content="Game time"/>
+                </StackPanel>
+              </Border>
             </StackPanel>
             <StackPanel Grid.Column="1" Margin="26,0,0,0" VerticalAlignment="Center">
               <TextBlock x:Name="GamesCount" Text="-" FontFamily="{StaticResource Display}" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Right"/>
@@ -1760,7 +1784,57 @@
             </StackPanel>
           </Grid>
         </Border>
-        <Border Grid.Row="1" Style="{StaticResource Card}">
+        <!-- game time (3.2) -->
+        <Border x:Name="TimeCard" Grid.Row="1" Style="{StaticResource Card}" Visibility="Collapsed">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,4,8">
+            <StackPanel Margin="26,20,22,12">
+              <Grid>
+                <StackPanel Orientation="Horizontal">
+                  <StackPanel Margin="0,0,44,0">
+                    <TextBlock x:Name="TimeToday" Text="-" FontFamily="{StaticResource Display}" FontSize="26" FontWeight="SemiBold"/>
+                    <TextBlock Text="today" Foreground="{StaticResource Muted}" FontSize="12"/>
+                  </StackPanel>
+                  <StackPanel Margin="0,0,44,0">
+                    <TextBlock x:Name="TimeSum" Text="-" FontFamily="{StaticResource Display}" FontSize="26" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="TimeSumCap" Text="last 7 days" Foreground="{StaticResource Muted}" FontSize="12"/>
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock x:Name="TimeStreak" Text="-" FontFamily="{StaticResource Display}" FontSize="26" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="TimeStreakCap" Text="days in a row" Foreground="{StaticResource Muted}" FontSize="12"/>
+                  </StackPanel>
+                </StackPanel>
+                <Border CornerRadius="10" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1" Padding="3" HorizontalAlignment="Right" VerticalAlignment="Top">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="Time_7" GroupName="gtime" Style="{StaticResource Seg}" Content="7 days" IsChecked="True"/>
+                    <RadioButton x:Name="Time_30" GroupName="gtime" Style="{StaticResource Seg}" Content="30 days"/>
+                  </StackPanel>
+                </Border>
+              </Grid>
+              <UniformGrid x:Name="TimeBars" Rows="1" Height="128" Margin="0,20,0,0"/>
+              <TextBlock x:Name="TimeCompare" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,10,0,0"/>
+              <TextBlock Text="MOST PLAYED" Style="{StaticResource Caption}" Margin="0,18,0,10"/>
+              <TextBlock x:Name="TimeEmpty" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+              <ItemsControl x:Name="TimeList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Margin="0,0,0,10">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="260"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                      <Border Grid.Column="1" CornerRadius="4" Height="8" Background="#1F2840" VerticalAlignment="Center"/>
+                      <Border Grid.Column="1" CornerRadius="4" Height="8" Background="{DynamicResource Accent}" HorizontalAlignment="Left" Width="{Binding Number}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Extra}" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid Margin="0,8,0,0">
+                <TextBlock Text="Headroom counts games while it's running, also from the tray. This stays on your PC." Foreground="{StaticResource Faint}" FontSize="12" TextWrapping="Wrap" Margin="0,0,150,0" VerticalAlignment="Center"/>
+                <Button x:Name="BtnTimeClear" Style="{StaticResource Link}" Content="Clear game time" HorizontalAlignment="Right"/>
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+        <Border x:Name="LibCard" Grid.Row="1" Style="{StaticResource Card}">
           <Grid>
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto"/>
@@ -1780,7 +1854,8 @@
               </StackPanel>
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="BtnGamesHidden" Style="{StaticResource Link}" Content="" VerticalAlignment="Center" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="See or bring back the games you hid"/>
-                <TextBox x:Name="GameSearch" Width="200" ToolTip="Search your games"/>
+                <TextBox x:Name="GameSearch" Width="160" ToolTip="Search your games"/>
+                <Button x:Name="BtnGamePick" Style="{StaticResource Ghost}" Padding="12,7" Margin="8,0,0,0" Content="Pick for me" ToolTip="Can't decide? Headroom picks one of your games"/>
                 <Button x:Name="BtnGamesScan" Style="{StaticResource Ghost}" Padding="12,7" Margin="8,0,0,0">
                   <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE72C;" FontFamily="{StaticResource Icons}" FontSize="12" VerticalAlignment="Center"/>
@@ -2251,6 +2326,27 @@
         <TextBlock x:Name="ToastText" Text="" Margin="11,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
       </StackPanel>
     </Border>
+
+    <!-- pick a game for me (3.2) -->
+    <Grid x:Name="PickOverlay" Background="#B8050811" Visibility="Collapsed">
+      <Border Width="420" Style="{StaticResource Card}" Background="#F2141A2B" Padding="30,26" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border.Effect><DropShadowEffect BlurRadius="50" ShadowDepth="10" Opacity="0.55" Color="Black"/></Border.Effect>
+        <StackPanel>
+          <TextBlock Text="How about this one?" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
+          <Grid Height="170" Margin="0,14,0,14">
+            <TextBlock x:Name="PickGlyph" Text="&#xE7FC;" FontFamily="{StaticResource Icons}" FontSize="64" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Image x:Name="PickImage" Stretch="Uniform"/>
+          </Grid>
+          <TextBlock x:Name="PickTitle" FontFamily="{StaticResource Display}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+          <TextBlock x:Name="PickSub" Foreground="{StaticResource Muted}" Margin="0,4,0,20" HorizontalAlignment="Center"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+            <Button x:Name="BtnPickClose" Style="{StaticResource Ghost}" Content="Close"/>
+            <Button x:Name="BtnPickAgain" Style="{StaticResource Ghost}" Content="Another one" Margin="10,0,0,0"/>
+            <Button x:Name="BtnPickPlay" Style="{StaticResource Accentish}" Content="Play" Padding="28,9" Margin="10,0,0,0"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
 
     <!-- rules for one game (2.6) -->
     <Grid x:Name="RulesOverlay" Background="#B8050811" Visibility="Collapsed">

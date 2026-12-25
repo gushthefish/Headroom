@@ -827,3 +827,40 @@ Type a name for your preset first	Escribe antes un nombre para tu perfil	Digite 
 Close and open Headroom to finish	Cierra y abre Headroom para terminar	Feche e abra o Headroom para concluir	Ferme et rouvre Headroom pour terminer	Schließ und öffne Headroom, um fertig zu werden
 Couldn't save the file there	No se pudo guardar ahí	Não deu para salvar ali	Impossible d'enregistrer à cet endroit	Dort konnte nicht gespeichert werden
 That isn't a Headroom settings file	Ese no es un archivo de ajustes de Headroom	Esse não é um arquivo de ajustes do Headroom	Ce n'est pas un fichier de réglages Headroom	Das ist keine Einstellungsdatei von Headroom
+Break reminder	Recordatorio de descanso	Lembrete de pausa	Rappel de pause	Pausen-Erinnerung
+A small message on top of your game after you've played for a while. It goes away by itself. Works in windowed and borderless games.	Un mensaje pequeño sobre el juego cuando llevas un rato jugando. Se quita solo. Funciona en juegos en ventana y sin bordes.	Uma mensagem pequena sobre o jogo quando você joga há um tempo. Some sozinha. Funciona em jogos em janela e sem bordas.	Un petit message par-dessus ton jeu quand tu joues depuis un moment. Il disparaît tout seul. Marche avec les jeux fenêtrés et sans bordure.	Eine kleine Nachricht über deinem Spiel, wenn du eine Weile gespielt hast. Sie verschwindet von selbst. Klappt bei Spielen im Fenster und randlosen Spielen.
+Every hour	Cada hora	A cada hora	Toutes les heures	Jede Stunde
+Every 2 hours	Cada 2 horas	A cada 2 horas	Toutes les 2 heures	Alle 2 Stunden
+Every 3 hours	Cada 3 horas	A cada 3 horas	Toutes les 3 heures	Alle 3 Stunden
+My games	Mis juegos	Meus jogos	Mes jeux	Meine Spiele
+Game time	Tiempo de juego	Tempo de jogo	Temps de jeu	Spielzeit
+today	hoy	hoje	aujourd'hui	heute
+last {0#} days	últimos {0} días	últimos {0} dias	{0} derniers jours	letzte {0} Tage
+day in a row	día seguido	dia seguido	jour de suite	Tag in Folge
+days in a row	días seguidos	dias seguidos	jours de suite	Tage in Folge
+MOST PLAYED	LO MÁS JUGADO	MAIS JOGADOS	LES PLUS JOUÉS	AM MEISTEN GESPIELT
+Headroom counts games while it's running, also from the tray. This stays on your PC.	Headroom cuenta los juegos mientras está abierto, también desde la bandeja. Esto se queda en tu PC.	O Headroom conta os jogos enquanto está aberto, também na bandeja. Isso fica no seu PC.	Headroom compte les jeux tant qu'il tourne, même dans la zone de notification. Tout reste sur ton PC.	Headroom zählt Spiele, solange es läuft, auch im Infobereich. Das bleibt auf deinem PC.
+Clear game time	Borrar tiempo de juego	Apagar tempo de jogo	Effacer le temps de jeu	Spielzeit löschen
+Clear your game time?	¿Borrar tu tiempo de juego?	Apagar seu tempo de jogo?	Effacer ton temps de jeu ?	Deine Spielzeit löschen?
+This forgets how long you played each day:	Se olvida cuánto jugaste cada día:	Isso esquece quanto você jogou em cada dia:	Headroom oublie combien tu as joué chaque jour :	Headroom vergisst, wie lange du an jedem Tag gespielt hast:
+Your games and their last-played dates stay.	Tus juegos y sus últimas fechas se quedan.	Seus jogos e as últimas datas continuam.	Tes jeux et leurs dernières dates restent.	Deine Spiele und wann du sie zuletzt gespielt hast, bleiben.
+You can't undo this.	No se puede deshacer.	Não dá para desfazer.	C'est définitif.	Das lässt sich nicht rückgängig machen.
+Hold to clear	Mantén para borrar	Segure para apagar	Maintiens pour effacer	Halten zum Löschen
+Pick for me	Elige por mí	Escolha por mim	Choisis pour moi	Such eins aus
+Can't decide? Headroom picks one of your games	¿No te decides? Headroom elige uno de tus juegos	Não decide? O Headroom escolhe um dos seus jogos	Tu hésites ? Headroom choisit un de tes jeux	Keine Idee? Headroom sucht eins deiner Spiele aus
+How about this one?	¿Qué tal este?	Que tal este?	Pourquoi pas celui-ci ?	Wie wär's damit?
+Another one	Otro	Outro	Un autre	Ein anderes
+No games to pick from	No hay juegos para elegir	Não há jogos para escolher	Aucun jeu à choisir	Keine Spiele zur Auswahl
+Still looking for your games. Try again in a second	Aún buscando tus juegos. Prueba en un segundo	Ainda procurando seus jogos. Tente em um segundo	Recherche de tes jeux en cours. Réessaie dans une seconde	Suche noch nach deinen Spielen. Versuch es gleich noch mal
+Nothing here yet. Play something while Headroom is running and it shows up here.	Aún no hay nada. Juega con Headroom abierto y aparecerá aquí.	Nada aqui ainda. Jogue com o Headroom aberto e aparece aqui.	Rien pour l'instant. Joue avec Headroom ouvert et ça s'affichera ici.	Noch nichts da. Spiel etwas, während Headroom läuft, dann erscheint es hier.
+Nothing played in the last {0#} days.	Nada jugado en los últimos {0} días.	Nada jogado nos últimos {0} dias.	Rien joué ces {0} derniers jours.	In den letzten {0} Tagen nichts gespielt.
+{0} more than the {1#} days before	{0} más que los {1} días anteriores	{0} a mais que nos {1} dias anteriores	{0} de plus que les {1} jours d'avant	{0} mehr als in den {1} Tagen davor
+{0} less than the {1#} days before	{0} menos que los {1} días anteriores	{0} a menos que nos {1} dias anteriores	{0} de moins que les {1} jours d'avant	{0} weniger als in den {1} Tagen davor
+Same as the {0#} days before	Igual que los {0} días anteriores	Igual aos {0} dias anteriores	Pareil que les {0} jours d'avant	Genauso viel wie in den {0} Tagen davor
+You've been playing for {0}	Llevas {0} jugando	Você está jogando há {0}	Tu joues depuis {0}	Du spielst seit {0}
+Good time for a quick break. Stretch, get some water.	Buen momento para una pausa. Estírate y bebe agua.	Boa hora para uma pausa. Alongue-se e beba água.	C'est le moment d'une petite pause. Étire-toi, bois un peu d'eau.	Guter Moment für eine kurze Pause. Streck dich, trink etwas Wasser.
+{0} closed - you played {1}	{0} se cerró: jugaste {1}	{0} fechou: você jogou {1}	{0} fermé : tu as joué {1}	{0} beendet - du hast {1} gespielt
+{0}  -  {1#} h played	{0}  -  {1} h jugadas	{0}  -  {1} h jogadas	{0}  -  {1} h de jeu	{0}  -  {1} h gespielt
+{0}  -  {1#} min played	{0}  -  {1} min jugados	{0}  -  {1} min jogados	{0}  -  {1} min de jeu	{0}  -  {1} min gespielt
+{0#} games  -  {1}	{0} juegos  -  {1}	{0} jogos  -  {1}	{0} jeux  -  {1}	{0} Spiele  -  {1}
+Played {0#} yr {1#} mo ago	Jugado hace {0} a {1} m	Jogado há {0} a {1} m	Joué il y a {0} an(s) {1} mois	Vor {0} J. {1} Mon.

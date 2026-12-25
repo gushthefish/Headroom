@@ -1,4 +1,8 @@
-# Headroom 3.1 fills in the translations
-- **The rest of the app.** If you use Headroom in Spanish, Portuguese, French or German, the tips, the tour, the app descriptions and the pop-up messages are translated now too.
-- **Still in English.** These update notes, and a few names that come from Windows.
-- **Using it in English?** Nothing changes for you this time.
+# Headroom 3.2 keeps track of your game time
+- **Game time.** The Games tab has a new view next to your games. It shows how long you played each day, for the last 7 or 30 days, and which games got the most of it. It starts counting once you have this version, and it all stays on your PC.
+- **Break reminders.** Pick every 1, 2 or 3 hours in Settings and a small message pops up over your game, then goes away by itself. It's off until you turn it on.
+- **Pick for me.** Can't decide what to play? Press the button on the Games tab and Headroom picks one of your games.
+
+# Small stuff
+- When you close a game, Headroom tells you how long you played.
+- Play time gets saved while you're still playing, so a crash or power cut only loses a few minutes. Time your PC spends asleep doesn't count.

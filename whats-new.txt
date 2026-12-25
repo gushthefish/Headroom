@@ -1,5 +1,19 @@
-# Restore button fixes
-- **No more old numbers.** Restart your PC and Headroom would still say "Restore 15 apps" from last time, even though you hadn't optimized yet. Now it starts fresh.
-- **It notices when you open stuff yourself.** Open Discord again on your own and it drops off the Restore count.
-- **The number is real now.** It only counts apps Restore will open again, not little helpers like updaters.
-- **Restore opens the right apps.** Sometimes it mixed them up and could open a totally different app. That's fixed.
+# Headroom 3.0 is five updates in one
+- **Rules for each game.** Point at a game on the Games tab and click the sliders. You can turn boost, the power plan, the overlay or auto optimize on or off just for that game, and pick which apps stay open.
+- **FPS cap tip.** The same window tells you what to cap your FPS at, and if your screen is set lower than it can go.
+- **Sort out your apps.** Search and sort the app list, rename apps and put them in groups.
+
+# Overlay and sounds
+- **Design your own overlay.** Choose what it shows, the order, the size and the background. Click "Move it" to drag it anywhere on your screen.
+- **Sounds.** Soft or arcade sounds when you optimize, restore or start a game. They're off until you pick one.
+- **Hide PC health checks** you don't care about. They stop counting towards your score.
+
+# Look
+- **Light mode.** Dark, light, or the same as Windows.
+- **Backgrounds.** Still glow, moving glow, plain, your own picture, or see-through glass on Windows 11.
+
+# Everything else
+- **Screenshots and clips.** A new part of Cleanup that finds old ones, so you can recycle what you don't want.
+- **Presets.** One click for Max FPS, Laptop or Streamer. You can save your own too.
+- **Settings backup.** Save your settings to a file and load them on another PC.
+- **Languages.** Spanish, Portuguese, French and German. The tips and the tour are still in English.

@@ -58,7 +58,7 @@ function New-ThemeBrush($t) {
 }
 function Set-ThemeColors($t) {
     $win.Resources['Accent'] = (New-ThemeBrush $t).PSObject.BaseObject
-    $ui.Aurora1.Fill = New-Brush $t[1]; $ui.Aurora2.Fill = New-Brush $t[2]; $ui.Aurora3.Fill = New-Brush $t[3]
+    $ui.Aurora1.Fill = New-FixedBrush $t[1]; $ui.Aurora2.Fill = New-FixedBrush $t[2]; $ui.Aurora3.Fill = New-FixedBrush $t[3]
     $C.GaugeOk = New-Gradient $t[1] $t[2]
     if ($script:OverlayWin) { $script:OverlayWin.Resources['Accent'] = $win.Resources['Accent'].PSObject.BaseObject }
     try { Set-Arc $ui.RamArc $st.ram; Set-Arc $ui.CpuArc $st.cpu; Update-Gauges } catch {}
@@ -150,7 +150,7 @@ $PaletteColors = @(
     'A78BFA', '7C3AED', 'C084FC', '9333EA', 'E879F9', 'C026D3', 'F472B6', 'DB2777', 'FB7185', 'E11D48', 'F8FAFC', '94A3B8', '475569'
 )
 $paletteItems = & $NewCol
-foreach ($hx in $PaletteColors) { $paletteItems.Add((New-Item2 @{ Title = "#$hx"; Brush = (New-Brush "#$hx") })) }
+foreach ($hx in $PaletteColors) { $paletteItems.Add((New-Item2 @{ Title = "#$hx"; Brush = (New-FixedBrush "#$hx") })) }
 $ui.ThemePalette.ItemsSource = $paletteItems
 
 # --- theme maker
@@ -158,7 +158,7 @@ function Update-ThemeMaker([bool]$hexToo = $true) {
     $pnt.busy = $true
     try {
         $t = @($ui.ThemeName.Text) + $pnt.cols
-        $ui.ThemeSlot1.Background = New-Brush $pnt.cols[0]; $ui.ThemeSlot2.Background = New-Brush $pnt.cols[1]; $ui.ThemeSlot3.Background = New-Brush $pnt.cols[2]
+        $ui.ThemeSlot1.Background = New-FixedBrush $pnt.cols[0]; $ui.ThemeSlot2.Background = New-FixedBrush $pnt.cols[1]; $ui.ThemeSlot3.Background = New-FixedBrush $pnt.cols[2]
         $ui.ThemePreview.Background = New-ThemeBrush $t
         if ($hexToo) { $ui.ThemeHex.Text = $pnt.cols[$pnt.slot].TrimStart('#') }
         Set-ThemeColors $t
@@ -602,6 +602,7 @@ $ui.GamesGrid.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [
                 Show-Toast "Starting $($it.Title)..." $Gly.Game
             }
             'folder' { Open-Thing $it.Path }
+            'rules' { Open-GameRules $it.Title $it.Path '' }
             'hide' { Set-GameHidden $it.Title $true; Show-Toast "Hid $($it.Title). Settings > Games tab brings it back" $Gly.Check }
             'uninstall' {
                 Open-Thing $it.Group
@@ -724,7 +725,8 @@ function Complete-HealthScan($res) {
     $healthCol.Clear()
     $score = 100; $bad = 0; $warn = 0
     $order = @{ bad = 0; warn = 1; info = 2; good = 3 }
-    foreach ($h in @($res) | Where-Object { $_ } | Sort-Object { $order[$_.Status] }) {
+    $hl.last = @($res | Where-Object { $_ }); $hideIds = @($script:Cfg.hiddenChecks | Where-Object { $_ } | ForEach-Object { [string]$_.id })
+    foreach ($h in $hl.last | Where-Object { $hideIds -notcontains (Get-CheckId $_.Id $_.Title) } | Sort-Object { $order[$_.Status] }) {
         $look = switch ($h.Status) { 'bad' { @($C.Rose, [string][char]0xEA39) } 'warn' { @($C.Amber, $Gly.Warn) } 'info' { @($C.Sky, $Gly.Info) } default { @($C.Teal, $Gly.Check) } }
         if ($h.Status -eq 'bad') { $score -= 15; $bad++ } elseif ($h.Status -eq 'warn') { $score -= 7; $warn++ }
         $healthCol.Add((New-Item2 @{ Title = $h.Title; Extra = $h.Value; Sub = $h.Sub; Detail = $h.Detail; Action = $h.Action; Key = $h.Id; Brush = $look[0]; Glyph = $look[1] }))
@@ -733,6 +735,7 @@ function Complete-HealthScan($res) {
     $ui.HealthScore.Text = "$score"; Set-HealthArc ($score / 100)
     $ui.HealthTitle.Text = if ($bad + $warn -eq 0) { 'Your PC is in great shape' } elseif ($bad) { "$($bad + $warn) things are holding your PC back" } else { "$warn small things to improve" }
     $ui.HealthSub.Text = 'Red items cost the most performance. Fixes marked "How to fix" happen outside Windows (in the BIOS), so Headroom can only explain them.'
+    Update-HiddenChecks
     try { Save-HealthScore $score } catch { Write-ErrorLog $_ }
 }
 $hlTimer = New-Object Windows.Threading.DispatcherTimer
@@ -750,6 +753,7 @@ $ui.HealthList.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, 
     try {
         $it = $e.OriginalSource.Tag
         if ($it -isnot [Headroom.Item]) { return }
+        if ($e.OriginalSource.CommandParameter -eq 'hide') { Set-CheckHidden (Get-CheckId $it.Key $it.Title) $it.Title $true; return }
         $id = $it.Key
         switch -regex ($id) {
             '^gamemode$' { New-Item 'HKCU:\Software\Microsoft\GameBar' -Force | Out-Null; Set-ItemProperty 'HKCU:\Software\Microsoft\GameBar' AutoGameModeEnabled 1 -Type DWord; Show-Toast 'Game Mode turned on' $Gly.Check; Start-HealthScan }
@@ -1001,6 +1005,8 @@ function Update-FileTotal {
 function Show-CleanTab([string]$tab) {
     $cl.tab = $tab
     $ui.JunkPanel.Visibility = if ($tab -eq 'junk') { 'Visible' } else { 'Collapsed' }
+    $ui.ClipPanel.Visibility = if ($tab -eq 'clips') { 'Visible' } else { 'Collapsed' }
+    if ($tab -eq 'clips') { $ui.FilePanel.Visibility = 'Collapsed'; if (-not $cp.ran) { Start-ClipScan }; return }
     $ui.FilePanel.Visibility = if ($tab -eq 'junk') { 'Collapsed' } else { 'Visible' }
     $ui.LargeList.Visibility = if ($tab -eq 'large') { 'Visible' } else { 'Collapsed' }
     $ui.DupList.Visibility = if ($tab -eq 'dupes') { 'Visible' } else { 'Collapsed' }
@@ -1084,6 +1090,7 @@ $clTimer.Add_Tick({
 })
 
 $ui.TabJunk.Add_Checked({ Show-CleanTab 'junk' })
+$ui.TabClips.Add_Checked({ Show-CleanTab 'clips' })
 $ui.TabLarge.Add_Checked({ Show-CleanTab 'large' })
 $ui.TabDupes.Add_Checked({ Show-CleanTab 'dupes' })
 $ui.BtnJunkScan.Add_Click({ Start-JunkScan })
@@ -1118,36 +1125,33 @@ $OverlayXaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
         SizeToContent="WidthAndHeight" ResizeMode="NoResize" Focusable="False" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
-  <Border CornerRadius="11" Background="#C40A0E18" BorderBrush="#30FFFFFF" BorderThickness="1" Padding="12,7,14,8">
-    <StackPanel Orientation="Horizontal">
-      <Border Width="4" CornerRadius="2" Background="{DynamicResource Accent}" Margin="0,1,10,1"/>
-      <TextBlock Text="CPU" Foreground="#8A94AA" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center"/>
-      <TextBlock x:Name="OvCpu" Text="-" Foreground="White" FontWeight="Bold" Margin="5,0,14,0" MinWidth="34"/>
-      <TextBlock Text="RAM" Foreground="#8A94AA" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center"/>
-      <TextBlock x:Name="OvRam" Text="-" Foreground="White" FontWeight="Bold" Margin="5,0,14,0" MinWidth="34"/>
-      <TextBlock Text="GPU" Foreground="#8A94AA" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center"/>
-      <TextBlock x:Name="OvGpu" Text="-" Foreground="White" FontWeight="Bold" Margin="5,0,14,0" MinWidth="34"/>
-      <TextBlock Text="VRAM" Foreground="#8A94AA" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center"/>
-      <TextBlock x:Name="OvVram" Text="-" Foreground="White" FontWeight="Bold" Margin="5,0,14,0"/>
-      <TextBlock x:Name="OvClock" Foreground="#C9D1E2" FontWeight="SemiBold"/>
-    </StackPanel>
+  <Border x:Name="OvBox" CornerRadius="11" Background="#C40A0E18" BorderBrush="#30FFFFFF" BorderThickness="1" Padding="12,7,2,8">
+    <StackPanel x:Name="OvStack" Orientation="Horizontal"/>
   </Border>
 </Window>
 '@
-$ov = @{ gpu = @(); vram = @(); refreshed = [datetime]::MinValue; auto = $false }
+$ov = @{ gpu = @(); vram = @(); refreshed = [datetime]::MinValue; auto = $false; vals = [ordered]@{}; moving = $false; busy = $false }
 
 function Get-OverlayWindow {
     if ($script:OverlayWin) { return $script:OverlayWin }
     $w = [Windows.Markup.XamlReader]::Parse($OverlayXaml)
     $w.Resources['Accent'] = $win.Resources['Accent'].PSObject.BaseObject
     $w.Add_SourceInitialized({ param($s, $e) [Headroom.Overlay]::MakeClickThrough((New-Object Windows.Interop.WindowInteropHelper($s)).Handle) })
-    $w.Add_SizeChanged({ Set-OverlayPosition })
+    $w.Add_SizeChanged({ if (-not $ov.moving) { Set-OverlayPosition } })
+    $w.Add_MouseLeftButtonDown({ try { if ($ov.moving) { $script:OverlayWin.DragMove(); Save-OverlaySpot } } catch { Write-ErrorLog $_ } })
     $script:OverlayWin = $w
+    Update-OverlayLook
     $w
 }
 function Set-OverlayPosition {
     $w = $script:OverlayWin; if (-not $w) { return }
     $wa = [Windows.SystemParameters]::WorkArea; $m = 14
+    if ([double]$script:Cfg.ovX -ge 0) {
+        # a spot you picked yourself: kept as a fraction of the screen, and never off the edge
+        $w.Left = [math]::Max($wa.Left, [math]::Min($wa.Right - $w.ActualWidth, $wa.Left + $wa.Width * [double]$script:Cfg.ovX - $w.ActualWidth / 2))
+        $w.Top = [math]::Max($wa.Top, [math]::Min($wa.Bottom - $w.ActualHeight, $wa.Top + $wa.Height * [double]$script:Cfg.ovY - $w.ActualHeight / 2))
+        return
+    }
     $pos = [string]$script:Cfg.overlayCorner
     $w.Left = if ($pos -like '*L') { $wa.Left + $m } else { $wa.Right - $w.ActualWidth - $m }
     $w.Top = if ($pos -like 'T*') { $wa.Top + $m } else { $wa.Bottom - $w.ActualHeight - $m }
@@ -1168,18 +1172,24 @@ function Set-OvText($tb, [double]$pct) {
 function Update-Overlay {
     $w = $script:OverlayWin; if (-not $w -or -not $w.IsVisible) { return }
     if (((Get-Date) - $ov.refreshed).TotalSeconds -gt 15) { Update-GpuCounters }
-    Set-OvText $w.FindName('OvCpu') $st.cpuT
-    Set-OvText $w.FindName('OvRam') $st.ramT
     $g3d = 0.0; foreach ($pc in $ov.gpu) { try { $g3d += $pc.NextValue() } catch {} }
-    Set-OvText $w.FindName('OvGpu') ([math]::Min(100, $g3d))
     $vr = 0.0; foreach ($pc in $ov.vram) { try { $vr = [math]::Max($vr, $pc.NextValue()) } catch {} }
-    $w.FindName('OvVram').Text = '{0:0.0} GB' -f ($vr / 1GB)
-    $w.FindName('OvClock').Text = (Get-Date).ToString('t')
+    foreach ($k in @($ov.vals.Keys)) {
+        $tb = $ov.vals[$k]
+        switch ($k) {
+            'cpu' { Set-OvText $tb $st.cpuT }
+            'ram' { Set-OvText $tb $st.ramT }
+            'gpu' { Set-OvText $tb ([math]::Min(100, $g3d)) }
+            'vram' { $tb.Text = '{0:0.0} GB' -f ($vr / 1GB) }
+            'clock' { $tb.Text = (Get-Date).ToString('t') }
+            'played' { $tb.Text = if ($st.playPath -and $st.playStart) { $sp = (Get-Date) - $st.playStart; '{0}:{1:00}' -f [math]::Floor($sp.TotalHours), $sp.Minutes } else { '0:00' } }
+        }
+    }
 }
 function Show-Overlay([bool]$show) {
     $w = Get-OverlayWindow
     if ($show) { Update-GpuCounters; $w.Show(); Set-OverlayPosition; Update-Overlay; $ovTimer.Start() }
-    else { $w.Hide(); $ovTimer.Stop(); $ov.gpu = @(); $ov.vram = @() }
+    else { if ($ov.moving) { Set-OverlayMoving $false }; $w.Hide(); $ovTimer.Stop(); $ov.gpu = @(); $ov.vram = @() }
 }
 function Switch-Overlay { $w = Get-OverlayWindow; Show-Overlay (-not $w.IsVisible); $ov.auto = $false }
 
@@ -1210,7 +1220,7 @@ $script:HotkeyHwnd = $hk
 } catch { Write-ErrorLog $_ }
 
 function Register-OverlayGame([bool]$running) {
-    if ($running -and $script:Cfg.overlayAuto) { $ov.auto = $true; Show-Overlay $true }
+    if ($running -and (Test-GameRule 'overlay')) { $ov.auto = $true; Show-Overlay $true }
     elseif (-not $running -and $ov.auto) { $ov.auto = $false; Show-Overlay $false }
 }
 
@@ -1220,13 +1230,13 @@ $ui.BtnOverlayReset.Add_Click({
     try {
         $script:Cfg.overlayAuto = [bool]$ConfigDefaults.overlayAuto; $ui.SetOverlay.IsChecked = $script:Cfg.overlayAuto
         $script:Cfg.overlayCorner = $ConfigDefaults.overlayCorner; $ui.OvTR.IsChecked = $true
-        Save-Config; Set-OverlayPosition
+        Reset-OverlayDesign; Save-Config; Set-OverlayPosition
         Show-Toast 'Overlay is back to normal' $Gly.Undo
     } catch { Write-ErrorLog $_ }
 })
 foreach ($n in 'OvTL', 'OvTR', 'OvBL', 'OvBR') {
-    if ($ui[$n].Tag -eq $script:Cfg.overlayCorner) { $ui[$n].IsChecked = $true }
-    $ui[$n].Add_Checked({ $script:Cfg.overlayCorner = [string]$this.Tag; Save-Config; Set-OverlayPosition })
+    if ($ui[$n].Tag -eq $script:Cfg.overlayCorner -and [double]$script:Cfg.ovX -lt 0) { $ui[$n].IsChecked = $true }
+    $ui[$n].Add_Checked({ $script:Cfg.overlayCorner = [string]$this.Tag; $script:Cfg.ovX = -1.0; $script:Cfg.ovY = -1.0; Save-Config; Set-OverlayPosition })
 }
 $ui.BtnOverlayTest.Add_Click({ Switch-Overlay })
 
@@ -1646,6 +1656,33 @@ if (-not $env:HEADROOM_SNAPSHOT) { $restartTimer.Start() }
 # ================================================================== what's new
 # Newest first. Keys are full versions; the card title uses major.minor plus the update's name.
 $Changelog = [ordered]@{
+    '3.0.0' = @{ Name = 'Hello World'; Notes = @(
+        'Headroom now speaks Spanish, Portuguese, French and German too. Pick one in Settings > Language.'
+        'Tips, the tour and these notes are still in English.'
+    ) }
+    '2.9.0' = @{ Name = 'Lights Out'; Notes = @(
+        'Light mode. Pick dark, light, or let it follow Windows.'
+        'Presets. One click for Max FPS, Laptop or Streamer settings, and you can save your own.'
+        'Settings backup. Save your settings to a file and load them on another PC or after a reinstall.'
+    ) }
+    '2.8.0' = @{ Name = 'Mood'; Notes = @(
+        'Backgrounds. Choose the glow (still or slowly moving), a plain background, your own picture, or see-through glass on Windows 11.'
+        'Screenshots and clips. A new part of Cleanup that finds old screenshots and recordings from Windows, Steam, Medal, OBS, AMD and more. You choose what goes to the Recycle Bin.'
+    ) }
+    '2.7.0' = @{ Name = 'Heads Up'; Notes = @(
+        'Design your own overlay. Pick what it shows and in what order, lay it out in a row or a column, and change its size and background.'
+        'Put the overlay anywhere. Click "Move it" in Settings, drag it where you want, done.'
+        'A timer for how long you''ve been playing. Switch it on in the overlay list.'
+        'Headroom sounds: small sounds when you optimize, restore or start a game. Off until you pick a style.'
+        'Hide PC health checks you don''t care about. They stop counting towards your score.'
+    ) }
+    '2.6.0' = @{ Name = 'Your Rules'; Notes = @(
+        'Rules for each game. Point at a game on the Games tab and click the sliders button, then choose what Headroom does for just that game: priority, power plan, overlay, closing apps, and which apps to leave open.'
+        'FPS cap tip. The same window tells you what to cap your FPS at, based on your screen.'
+        'Rename apps. Point at an app on the Apps page and click the pencil.'
+        'App groups. Put apps in groups like Chat or Music, then switch a whole group on or off.'
+        'Search and sort your running apps by memory, CPU or name.'
+    ) }
     '2.5.2' = @{ Name = 'Rearranged'; Notes = @(
         'After a restart, Headroom no longer says "Restore 15 apps" for things it closed last time.'
         'If you open a closed app again yourself, it drops off the Restore count. The number only includes apps Restore will actually reopen.'

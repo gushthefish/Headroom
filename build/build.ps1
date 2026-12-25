@@ -56,7 +56,9 @@ $bw.Close()
     "/resource:$src\Headroom.xaml,Headroom.xaml" `
     "/resource:$src\Native.cs,Native.cs" `
     "/resource:$src\Headroom.Features.ps1,Headroom.Features.ps1" `
+    "/resource:$src\Headroom.More.ps1,Headroom.More.ps1" `
     "/resource:$src\bloatware.json,bloatware.json" `
+    "/resource:$src\languages.txt,languages.txt" `
     "/resource:$src\headroom-config.default.json,headroom-config.json" `
     (Join-Path $build 'Launcher.cs')
 if ($LASTEXITCODE -ne 0) { throw "Compile failed" }

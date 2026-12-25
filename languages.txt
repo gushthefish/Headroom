@@ -1,0 +1,514 @@
+en	es	pt	fr	de
+Hide from this list	Ocultar de esta lista	Ocultar desta lista	Masquer de cette liste	Aus dieser Liste ausblenden
+Rules for this game	Reglas para este juego	Regras para este jogo	Règles pour ce jeu	Regeln für dieses Spiel
+Play	Jugar	Jogar	Jouer	Spielen
+Open install folder	Abrir carpeta del juego	Abrir pasta do jogo	Ouvrir le dossier du jeu	Spielordner öffnen
+Uninstall	Desinstalar	Desinstalar	Désinstaller	Deinstallieren
+Hide this check	Ocultar esta comprobación	Ocultar esta verificação	Masquer ce test	Diese Prüfung ausblenden
+Show in File Explorer	Mostrar en el Explorador	Mostrar no Explorador	Afficher dans l'Explorateur	Im Explorer zeigen
+Select none	Quitar selección	Limpar seleção	Ne rien sélectionner	Auswahl aufheben
+Select all	Seleccionar todo	Selecionar tudo	Tout sélectionner	Alle auswählen
+Use	Usar	Usar	Utiliser	Nutzen
+Rename or put in a group	Renombrar o poner en un grupo	Renomear ou pôr em um grupo	Renommer ou mettre dans un groupe	Umbenennen oder in eine Gruppe legen
+Close	Cerrar	Fechar	Fermer	Schließen
+CLOSE	CERRAR	FECHAR	FERMER	SCHLIESSEN
+Ask me	Preguntar	Perguntar	Demander	Fragen
+Never	Nunca	Nunca	Jamais	Nie
+Remove	Quitar	Remover	Retirer	Entfernen
+Forget	Olvidar	Esquecer	Oublier	Vergessen
+Change	Cambiar	Mudar	Modifier	Ändern
+Apps	Apps	Apps	Applis	Apps
+Games	Juegos	Jogos	Jeux	Spiele
+Cleanup	Limpieza	Limpeza	Nettoyage	Aufräumen
+PC health	Salud del PC	Saúde do PC	Santé du PC	PC-Check
+Settings	Ajustes	Ajustes	Réglages	Einstellungen
+Danger zone	Zona de peligro	Zona de perigo	Zone à risque	Gefahrenzone
+Ready	Listo	Pronto	Prêt	Bereit
+MEMORY	MEMORIA	MEMÓRIA	MÉMOIRE	SPEICHER
+Memory	Memoria	Memória	Mémoire	Speicher
+Scanning...	Buscando...	Procurando...	Analyse...	Suche läuft...
+Optimize	Optimizar	Otimizar	Optimiser	Optimieren
+Optimize more	Optimizar más	Otimizar mais	Optimiser plus	Mehr optimieren
+Restore apps	Restaurar apps	Restaurar apps	Restaurer les applis	Apps zurückholen
+Restore 1 app	Restaurar 1 app	Restaurar 1 app	Restaurer 1 appli	1 App zurückholen
+Restore {0} apps	Restaurar {0} apps	Restaurar {0} apps	Restaurer {0} applis	{0} Apps zurückholen
+GAME BOOST	IMPULSO DE JUEGO	IMPULSO DE JOGO	BOOST DE JEU	SPIELE-BOOST
+Game boost	Impulso de juego	Impulso de jogo	Boost de jeu	Spiele-Boost
+No game running	Ningún juego abierto	Nenhum jogo aberto	Aucun jeu lancé	Kein Spiel läuft
+Start any game - Headroom spots it and boosts it	Abre un juego y Headroom lo detecta y lo impulsa	Abra um jogo e o Headroom detecta e acelera	Lance un jeu : Headroom le repère et le booste	Starte ein Spiel - Headroom erkennt und boostet es
+Detected and boosted	Detectado e impulsado	Detectado e acelerado	Détecté et boosté	Erkannt und geboostet
+Using its own rules	Con sus propias reglas	Com regras próprias	Avec ses propres règles	Mit eigenen Regeln
+High priority	Prioridad alta	Prioridade alta	Priorité haute	Hohe Priorität
+High performance power	Energía al máximo	Energia no máximo	Énergie au maximum	Höchstleistung
+Apps optimized	Apps optimizadas	Apps otimizados	Applis optimisées	Apps optimiert
+Boosting {0}	Impulsando {0}	Acelerando {0}	Boost de {0}	Boostet {0}
+Optimized	Optimizado	Otimizado	Optimisé	Optimiert
+{0} detected - boosted	{0} detectado e impulsado	{0} detectado e acelerado	{0} détecté et boosté	{0} erkannt und geboostet
+{0} detected - using its own rules	{0} detectado, con sus propias reglas	{0} detectado, com regras próprias	{0} détecté, avec ses propres règles	{0} erkannt, mit eigenen Regeln
+{0} closed - power plan back to normal	{0} se cerró: plan de energía normal	{0} fechou: plano de energia normal	{0} fermé : mode d'énergie normal	{0} beendet - Energieplan wieder normal
+Running apps	Apps abiertas	Apps abertos	Applis ouvertes	Laufende Apps
+Switched on = closed when you press Optimize. Restore brings them back quietly.	Activada = se cierra al pulsar Optimizar. Restaurar las vuelve a abrir sin molestar.	Ligado = fecha ao apertar Otimizar. Restaurar reabre tudo sem incomodar.	Activée = fermée quand tu cliques sur Optimiser. Restaurer les rouvre en silence.	An = wird beim Optimieren geschlossen. Zurückholen öffnet sie wieder leise.
+Search apps	Buscar apps	Buscar apps	Chercher	Apps suchen
+Rescan	Actualizar	Atualizar	Actualiser	Neu suchen
+Switch all on	Activar todas	Ligar todos	Tout activer	Alle an
+Switch all off	Desactivar todas	Desligar todos	Tout désactiver	Alle aus
+APP	APP	APP	APPLI	APP
+All apps	Todas	Todos	Toutes	Alle Apps
+No running apps match that.	Ninguna app coincide.	Nenhum app corresponde.	Aucune appli ne correspond.	Keine passende App.
+Safe to close	Se pueden cerrar	Pode fechar	Sans risque	Kann weg
+You might be using these	Quizá las estés usando	Talvez você esteja usando	Peut-être utilisées	Vielleicht in Benutzung
+Left open. Switch one on and Headroom checks with you first.	Se quedan abiertas. Si activas una, Headroom te pregunta antes.	Ficam abertos. Se ligar um, o Headroom pergunta antes.	Laissées ouvertes. Si tu en actives une, Headroom te demande d'abord.	Bleiben offen. Schaltest du eine an, fragt Headroom vorher.
+Other apps	Otras apps	Outros apps	Autres applis	Andere Apps
+Always kept open	Siempre abiertas	Sempre abertos	Toujours ouvertes	Immer offen
+Can't be closed from here	No se pueden cerrar desde aquí	Não dá para fechar daqui	Impossible à fermer d'ici	Hier nicht schließbar
+A Windows service restarts these right away.	Un servicio de Windows las reabre enseguida.	Um serviço do Windows reabre na hora.	Un service Windows les relance aussitôt.	Ein Windows-Dienst startet sie sofort neu.
+Open window - not on Headroom's list	Ventana abierta, no está en la lista de Headroom	Janela aberta, fora da lista do Headroom	Fenêtre ouverte, pas dans la liste de Headroom	Offenes Fenster, nicht auf Headrooms Liste
+Background app - not on Headroom's list	App en segundo plano, no está en la lista de Headroom	App em segundo plano, fora da lista do Headroom	Appli en arrière-plan, pas dans la liste de Headroom	Hintergrund-App, nicht auf Headrooms Liste
+Run by a Windows service - it restarts as soon as it's closed	La abre un servicio de Windows: vuelve en cuanto se cierra	Aberto por um serviço do Windows: volta assim que fecha	Lancée par un service Windows : elle revient aussitôt	Läuft über einen Windows-Dienst und startet sofort neu
+Mic in use	Micrófono en uso	Microfone em uso	Micro utilisé	Mikro aktiv
+Playing sound	Reproduce sonido	Tocando som	Joue du son	Spielt Ton
+Always close	Cerrar siempre	Fechar sempre	Toujours fermer	Immer schließen
+Always keep	No cerrar nunca	Manter sempre	Toujours garder	Immer behalten
+Nothing selected	Nada seleccionado	Nada selecionado	Rien de sélectionné	Nichts ausgewählt
+Switch on the apps below that you want closed.	Activa abajo las apps que quieras cerrar.	Ligue abaixo os apps que quer fechar.	Active ci-dessous les applis à fermer.	Schalte unten die Apps an, die zu sollen.
+Free up about {0}	Libera unos {0}	Libere cerca de {0}	Libère environ {0}	Etwa {0} freimachen
+1 app selected. Anything you might be using stays open unless you say so.	1 app elegida. Lo que quizá uses se queda abierto si no dices lo contrario.	1 app escolhido. O que você talvez use fica aberto, a menos que diga o contrário.	1 appli choisie. Ce que tu utilises peut-être reste ouvert, sauf si tu décides autrement.	1 App gewählt. Was du vielleicht nutzt, bleibt offen, außer du sagst etwas anderes.
+{0} apps selected. Anything you might be using stays open unless you say so.	{0} apps elegidas. Lo que quizá uses se queda abierto si no dices lo contrario.	{0} apps escolhidos. O que você talvez use fica aberto, a menos que diga o contrário.	{0} applis choisies. Ce que tu utilises peut-être reste ouvert, sauf si tu décides autrement.	{0} Apps gewählt. Was du vielleicht nutzt, bleibt offen, außer du sagst etwas anderes.
+{0} in use	{0} en uso	{0} em uso	{0} utilisés	{0} belegt
+{0} cores  -  {1} threads	{0} núcleos  -  {1} hilos	{0} núcleos  -  {1} threads	{0} cœurs  -  {1} threads	{0} Kerne  -  {1} Threads
+Closed {0} apps and freed about {1}	{0} apps cerradas, unos {1} liberados	{0} apps fechados, cerca de {1} liberados	{0} applis fermées, environ {1} libérés	{0} Apps geschlossen, etwa {1} frei
+Closed {0} apps, freed about {1}	{0} apps cerradas, unos {1} liberados	{0} apps fechados, cerca de {1} liberados	{0} applis fermées, environ {1} libérés	{0} Apps geschlossen, etwa {1} frei
+Reopened 1 app quietly in the background	1 app reabierta en segundo plano	1 app reaberto em segundo plano	1 appli rouverte en arrière-plan	1 App leise wieder geöffnet
+Reopened {0} apps quietly in the background	{0} apps reabiertas en segundo plano	{0} apps reabertos em segundo plano	{0} applis rouvertes en arrière-plan	{0} Apps leise wieder geöffnet
+Something went wrong - see headroom-errors.log	Algo salió mal: mira headroom-errors.log	Algo deu errado: veja headroom-errors.log	Un problème est survenu : voir headroom-errors.log	Etwas ging schief - siehe headroom-errors.log
+List updated	Lista actualizada	Lista atualizada	Liste actualisée	Liste aktualisiert
+TIP	CONSEJO	DICA	ASTUCE	TIPP
+Next tip	Otro consejo	Próxima dica	Astuce suivante	Nächster Tipp
+Search settings, like "tabs", "overlay" or "theme"	Buscar ajustes, como "tabs", "overlay" o "theme"	Buscar ajustes, como "tabs", "overlay" ou "theme"	Chercher un réglage, comme "tabs", "overlay" ou "theme"	Einstellungen suchen, z. B. "tabs", "overlay" oder "theme"
+No settings match that. Try a different word.	Ningún ajuste coincide. Prueba otra palabra.	Nenhum ajuste corresponde. Tente outra palavra.	Aucun réglage trouvé. Essaie un autre mot.	Nichts gefunden. Versuch ein anderes Wort.
+What Headroom does by itself when a game is running.	Lo que Headroom hace solo cuando hay un juego abierto.	O que o Headroom faz sozinho com um jogo aberto.	Ce que Headroom fait tout seul quand un jeu tourne.	Was Headroom von selbst macht, wenn ein Spiel läuft.
+Detect games automatically	Detectar juegos automáticamente	Detectar jogos automaticamente	Détecter les jeux automatiquement	Spiele automatisch erkennen
+Anything running from Steam, Epic, Riot, Xbox, GOG or EA game folders	Todo lo que se abra desde carpetas de Steam, Epic, Riot, Xbox, GOG o EA	Tudo que abrir das pastas da Steam, Epic, Riot, Xbox, GOG ou EA	Tout ce qui tourne depuis les dossiers Steam, Epic, Riot, Xbox, GOG ou EA	Alles aus den Ordnern von Steam, Epic, Riot, Xbox, GOG oder EA
+Give games High CPU priority	Dar prioridad alta de CPU a los juegos	Dar prioridade alta de CPU aos jogos	Donner aux jeux une priorité CPU haute	Spielen hohe CPU-Priorität geben
+Windows serves the game before background apps	Windows atiende al juego antes que a las otras apps	O Windows atende o jogo antes dos outros apps	Windows sert le jeu avant les applis en arrière-plan	Windows bedient das Spiel vor Hintergrund-Apps
+Use the High performance power plan while a game runs	Usar el plan de alto rendimiento mientras juegas	Usar o plano de alto desempenho enquanto joga	Utiliser le mode Performances élevées pendant un jeu	Beim Spielen den Höchstleistungs-Energieplan nutzen
+Switched back to your usual plan when the game closes	Vuelve a tu plan normal al cerrar el juego	Volta ao seu plano normal ao fechar o jogo	Ton mode habituel revient quand le jeu se ferme	Danach gilt wieder dein normaler Plan
+Optimize automatically when a game starts	Optimizar automáticamente al abrir un juego	Otimizar automaticamente ao abrir um jogo	Optimiser automatiquement au lancement d'un jeu	Beim Spielstart automatisch optimieren
+Closes only your 'safe to close' apps, and restores them when the game ends	Solo cierra las que se pueden cerrar y las reabre al terminar	Fecha só os que podem fechar e reabre no fim do jogo	Ferme seulement les applis sans risque et les rouvre à la fin	Schließt nur Apps, die weg können, und öffnet sie danach wieder
+Always treat these as games	Tratar siempre como juegos	Tratar sempre como jogos	Toujours considérer comme des jeux	Immer als Spiele behandeln
+Add	Añadir	Adicionar	Ajouter	Hinzufügen
+Browse...	Buscar...	Procurar...	Parcourir...	Durchsuchen...
+Open right now - click to add:	Abiertas ahora, haz clic para añadir:	Abertos agora, clique para adicionar:	Ouvertes en ce moment, clique pour ajouter :	Gerade offen - zum Hinzufügen klicken:
+Reset these switches to normal	Restablecer estos interruptores	Redefinir estes botões	Remettre ces boutons par défaut	Diese Schalter zurücksetzen
+Rules for each game	Reglas por juego	Regras por jogo	Règles par jeu	Regeln pro Spiel
+Games that do things their own way. To add one, point at a game on the Games tab and click the sliders button.	Juegos con reglas propias. Para añadir uno, apunta a un juego en la pestaña Juegos y pulsa el botón de controles.	Jogos com regras próprias. Para adicionar, aponte para um jogo na aba Jogos e clique no botão de controles.	Des jeux avec leurs propres règles. Pour en ajouter un, pointe un jeu dans l'onglet Jeux et clique sur le bouton des curseurs.	Spiele mit eigenen Regeln. Zeig im Tab Spiele auf ein Spiel und klick auf den Regler-Knopf, um eins hinzuzufügen.
+Every game uses your normal settings.	Todos los juegos usan tus ajustes normales.	Todos os jogos usam seus ajustes normais.	Tous les jeux utilisent tes réglages normaux.	Alle Spiele nutzen deine normalen Einstellungen.
+What the Optimize button does besides closing apps.	Lo que hace Optimizar además de cerrar apps.	O que Otimizar faz além de fechar apps.	Ce que fait Optimiser en plus de fermer des applis.	Was Optimieren außer Apps schließen noch macht.
+Also switch to High performance power while optimized	Usar también alto rendimiento al optimizar	Usar também alto desempenho ao otimizar	Passer aussi en Performances élevées	Dabei auch auf Höchstleistung schalten
+Faster, but uses more electricity. Switched back when you press Restore	Más rápido, pero gasta más luz. Vuelve al pulsar Restaurar	Mais rápido, mas gasta mais energia. Volta ao apertar Restaurar	Plus rapide mais consomme plus. Annulé quand tu restaures	Schneller, braucht aber mehr Strom. Beim Zurückholen wieder aus
+App rules	Reglas de apps	Regras de apps	Règles des applis	App-Regeln
+Close = switched on automatically.  Ask me = left open unless you switch it on.  Never = hidden and never touched.	Cerrar = se activa sola.  Preguntar = abierta si no la activas.  Nunca = oculta y sin tocar.	Fechar = liga sozinho.  Perguntar = aberto se você não ligar.  Nunca = oculto e intocado.	Fermer = activée toute seule.  Demander = ouverte sauf si tu l'actives.  Jamais = cachée et jamais touchée.	Schließen = automatisch an.  Fragen = bleibt offen, bis du sie anschaltest.  Nie = versteckt und nie angefasst.
+Remembered choices	Decisiones guardadas	Escolhas salvas	Choix mémorisés	Gemerkte Entscheidungen
+Your 'Always...' answers, and apps you reopened while optimized.	Tus respuestas "Siempre..." y las apps que reabriste.	Suas respostas "Sempre..." e apps que você reabriu.	Tes réponses « Toujours... » et les applis que tu as rouvertes.	Deine "Immer"-Antworten und Apps, die du wieder geöffnet hast.
+Forget all	Olvidar todo	Esquecer tudo	Tout oublier	Alles vergessen
+Nothing remembered yet.	Nada guardado todavía.	Nada salvo ainda.	Rien pour l'instant.	Noch nichts gemerkt.
+Background	Fondo	Fundo	Arrière-plan	Hintergrund
+Headroom can only spot games while it's running.	Headroom solo detecta juegos si está abierto.	O Headroom só detecta jogos se estiver aberto.	Headroom ne repère les jeux que s'il est ouvert.	Headroom erkennt Spiele nur, wenn es läuft.
+Minimize to the background when I close the window	Seguir en segundo plano al cerrar la ventana	Continuar em segundo plano ao fechar a janela	Rester en arrière-plan quand je ferme la fenêtre	Beim Schließen im Hintergrund weiterlaufen
+Headroom keeps watching for games from the tray. Turn this off and the X button fully quits it	Sigue buscando juegos junto al reloj. Si lo apagas, la X lo cierra del todo	Continua buscando jogos perto do relógio. Desligado, o X fecha de vez	Il surveille les jeux près de l'horloge. Désactivé, la croix le quitte vraiment	Es achtet neben der Uhr weiter auf Spiele. Aus = das X beendet es ganz
+Start Headroom with Windows	Abrir Headroom con Windows	Abrir o Headroom com o Windows	Lancer Headroom avec Windows	Headroom mit Windows starten
+Starts quietly in the tray	Se abre en silencio junto al reloj	Abre em silêncio perto do relógio	Démarre discrètement près de l'horloge	Startet leise neben der Uhr
+Remind me to restart after a week	Recordarme reiniciar tras una semana	Lembrar de reiniciar após uma semana	Me rappeler de redémarrer après une semaine	Nach einer Woche an Neustart erinnern
+At most once a day, and never while you're playing	Una vez al día como mucho, y nunca mientras juegas	No máximo uma vez por dia, e nunca enquanto joga	Une fois par jour au plus, jamais pendant que tu joues	Höchstens einmal am Tag und nie beim Spielen
+Show Headroom in the Start menu	Mostrar Headroom en el menú Inicio	Mostrar o Headroom no menu Iniciar	Afficher Headroom dans le menu Démarrer	Headroom im Startmenü zeigen
+So you can find it by typing "headroom" in Windows search	Para encontrarlo escribiendo "headroom" en Windows	Para achar digitando "headroom" no Windows	Pour le trouver en tapant « headroom » dans Windows	Damit du es mit "headroom" in der Windows-Suche findest
+Open the settings file (advanced)	Abrir el archivo de ajustes (avanzado)	Abrir o arquivo de ajustes (avançado)	Ouvrir le fichier de réglages (avancé)	Einstellungsdatei öffnen (für Profis)
+Look	Aspecto	Aparência	Apparence	Aussehen
+Pick a colour theme, or make your own. Buttons, gauges, switches and the background glow all follow it.	Elige un tema de color o crea el tuyo. Botones, medidores e interruptores lo siguen.	Escolha um tema de cor ou crie o seu. Botões, medidores e chaves acompanham.	Choisis un thème de couleur ou crée le tien. Boutons, jauges et interrupteurs suivent.	Wähl ein Farbthema oder mach dein eigenes. Knöpfe, Anzeigen und Schalter passen sich an.
+Make your own	Crear el tuyo	Criar o seu	Créer le tien	Eigenes machen
+Edit this theme	Editar este tema	Editar este tema	Modifier ce thème	Thema bearbeiten
+Delete it	Borrarlo	Excluir	Le supprimer	Löschen
+Copy theme code	Copiar código del tema	Copiar código do tema	Copier le code du thème	Themen-Code kopieren
+Got a theme code from a friend? Paste it here.	¿Un amigo te dio un código de tema? Pégalo aquí.	Um amigo te deu um código de tema? Cole aqui.	Un ami t'a donné un code de thème ? Colle-le ici.	Themen-Code von Freunden? Hier einfügen.
+Add theme	Añadir tema	Adicionar tema	Ajouter le thème	Thema hinzufügen
+Make your own theme	Crea tu propio tema	Crie seu próprio tema	Crée ton propre thème	Mach dein eigenes Thema
+Name	Nombre	Nome	Nom	Name
+Colours	Colores	Cores	Couleurs	Farben
+Save theme	Guardar tema	Salvar tema	Enregistrer le thème	Thema speichern
+Surprise me	Sorpréndeme	Surpreenda-me	Surprends-moi	Überrasch mich
+Cancel	Cancelar	Cancelar	Annuler	Abbrechen
+Dark or light	Oscuro o claro	Escuro ou claro	Sombre ou clair	Dunkel oder hell
+Dark	Oscuro	Escuro	Sombre	Dunkel
+Light	Claro	Claro	Clair	Hell
+Same as Windows	Como Windows	Igual ao Windows	Comme Windows	Wie Windows
+Backdrop	Fondo de la ventana	Fundo da janela	Fond de la fenêtre	Fensterhintergrund
+What's behind everything.	Lo que hay detrás de todo.	O que fica atrás de tudo.	Ce qu'il y a derrière tout le reste.	Was hinter allem liegt.
+Glow	Brillo	Brilho	Lueur	Leuchten
+Moving glow	Brillo en movimiento	Brilho em movimento	Lueur animée	Bewegtes Leuchten
+Plain	Liso	Liso	Uni	Schlicht
+My picture	Mi imagen	Minha imagem	Mon image	Mein Bild
+Glass	Cristal	Vidro	Verre	Glas
+Choose a picture	Elegir una imagen	Escolher uma imagem	Choisir une image	Bild wählen
+Darken it	Oscurecer	Escurecer	Assombrir	Abdunkeln
+A little	Un poco	Um pouco	Un peu	Wenig
+Medium	Medio	Médio	Moyen	Mittel
+A lot	Mucho	Muito	Beaucoup	Stark
+Style	Estilo	Estilo	Style	Stil
+Changes show up straight away.	Los cambios se ven al momento.	As mudanças aparecem na hora.	Les changements sont immédiats.	Änderungen siehst du sofort.
+Corners	Esquinas	Cantos	Coins	Ecken
+Square	Rectas	Retos	Carrés	Eckig
+Slight	Suaves	Suaves	Légers	Leicht
+Normal	Normal	Normal	Normal	Normal
+Extra round	Muy redondas	Bem redondos	Très ronds	Extra rund
+Text size	Tamaño del texto	Tamanho do texto	Taille du texte	Textgröße
+Small	Pequeño	Pequeno	Petit	Klein
+Large	Grande	Grande	Grand	Groß
+Larger	Más grande	Maior	Plus grand	Größer
+Font	Letra	Fonte	Police	Schrift
+Clean	Limpia	Limpa	Sobre	Klar
+Sporty	Deportiva	Esportiva	Sport	Sportlich
+Techy	Técnica	Técnica	Techno	Technisch
+Comic	Cómic	Cômica	Comique	Comic
+Animations	Animaciones	Animações	Animations	Animationen
+Off	No	Não	Non	Aus
+On	Sí	Sim	Oui	An
+Calm	Tranquilas	Calmas	Calmes	Ruhig
+Snappy	Rápidas	Rápidas	Rapides	Flott
+Gauges	Medidores	Medidores	Jauges	Anzeigen
+Ring	Anillo	Anel	Anneau	Ring
+Thin ring	Anillo fino	Anel fino	Anneau fin	Dünner Ring
+Speedometer	Velocímetro	Velocímetro	Compteur	Tacho
+Reset the style to normal	Restablecer el estilo	Redefinir o estilo	Remettre le style par défaut	Stil zurücksetzen
+Your nickname	Tu apodo	Seu apelido	Ton pseudo	Dein Spitzname
+Headroom greets you with it and puts it on your Share my PC picture. Leave it empty for no greeting. It stays on this PC.	Headroom te saluda con él y lo pone en la imagen de tu PC. Déjalo vacío para no tener saludo. No sale de este PC.	O Headroom te cumprimenta com ele e coloca na imagem do seu PC. Deixe vazio para não ter saudação. Não sai deste PC.	Headroom te salue avec et le met sur l'image de ton PC. Laisse vide pour ne pas être salué. Il reste sur ce PC.	Headroom begrüßt dich damit und setzt ihn auf dein PC-Bild. Leer = keine Begrüßung. Er bleibt auf diesem PC.
+Save	Guardar	Salvar	Enregistrer	Speichern
+Show a tip of the day on the Apps page	Mostrar un consejo del día en Apps	Mostrar uma dica do dia em Apps	Afficher une astuce du jour dans Applis	Tipp des Tages auf der Apps-Seite zeigen
+Short gaming and PC tips, a new one every day	Consejos cortos (en inglés), uno nuevo cada día	Dicas curtas (em inglês), uma nova por dia	Petites astuces (en anglais), une nouvelle par jour	Kurze Tipps (auf Englisch), jeden Tag ein neuer
+Tabs	Pestañas	Abas	Onglets	Tabs
+Move the tabs at the top around, or hide the ones you never use. Settings always stays, so you can get everything back.	Mueve las pestañas de arriba u oculta las que no uses. Ajustes siempre se queda, para poder recuperarlo todo.	Mova as abas do topo ou oculte as que não usa. Ajustes sempre fica, para você recuperar tudo.	Déplace les onglets du haut ou cache ceux que tu n'utilises pas. Réglages reste toujours, pour tout retrouver.	Verschieb die Tabs oben oder versteck, was du nie nutzt. Einstellungen bleibt immer da.
+Open Headroom on	Abrir Headroom en	Abrir o Headroom em	Ouvrir Headroom sur	Headroom öffnen mit
+Reset the tabs to normal	Restablecer las pestañas	Redefinir as abas	Remettre les onglets par défaut	Tabs zurücksetzen
+Games tab	Pestaña Juegos	Aba Jogos	Onglet Jeux	Tab Spiele
+How your games look on the Games tab, and which ones you've hidden from it.	Cómo se ven tus juegos y cuáles has ocultado.	Como seus jogos aparecem e quais você ocultou.	L'aspect de tes jeux, et ceux que tu as cachés.	Wie deine Spiele aussehen und welche du versteckt hast.
+Card size	Tamaño de tarjeta	Tamanho do cartão	Taille des cartes	Kartengröße
+Compact	Compacto	Compacto	Compact	Kompakt
+Big covers	Portadas grandes	Capas grandes	Grandes jaquettes	Große Cover
+Hidden games	Juegos ocultos	Jogos ocultos	Jeux cachés	Versteckte Spiele
+Nothing hidden. On the Games tab, point at a game and click the eye in its corner to hide it.	Nada oculto. En Juegos, apunta a un juego y pulsa el ojo de la esquina para ocultarlo.	Nada oculto. Em Jogos, aponte para um jogo e clique no olho do canto para ocultar.	Rien de caché. Dans Jeux, pointe un jeu et clique sur l'œil dans le coin pour le cacher.	Nichts versteckt. Zeig bei Spiele auf ein Spiel und klick auf das Auge in der Ecke.
+Reset the Games tab (normal cards, show every game)	Restablecer la pestaña Juegos	Redefinir a aba Jogos	Remettre l'onglet Jeux par défaut	Tab Spiele zurücksetzen
+In-game overlay	Datos en pantalla	Dados na tela	Infos en jeu	Overlay im Spiel
+A small CPU, RAM and GPU readout in the corner of your screen. Press Ctrl+Shift+H any time to show or hide it.	CPU, RAM y GPU en una esquina de la pantalla. Pulsa Ctrl+Shift+H para mostrarlo u ocultarlo.	CPU, RAM e GPU num canto da tela. Aperte Ctrl+Shift+H para mostrar ou ocultar.	CPU, RAM et GPU dans un coin de l'écran. Ctrl+Shift+H pour afficher ou cacher.	CPU, RAM und GPU in einer Bildschirmecke. Strg+Umschalt+H zeigt oder versteckt es.
+Show it automatically while a game is running	Mostrarlo solo mientras hay un juego	Mostrar sozinho com um jogo aberto	L'afficher tout seul pendant un jeu	Beim Spielen automatisch zeigen
+Works in windowed and borderless games. Exclusive fullscreen games draw over it	Funciona en ventana y sin bordes. En pantalla completa exclusiva no se ve	Funciona em janela e sem bordas. Em tela cheia exclusiva não aparece	Marche en fenêtré et sans bordure. Pas en plein écran exclusif	Geht im Fenster- und randlosen Modus, nicht im exklusiven Vollbild
+What it shows	Qué muestra	O que mostra	Ce qu'il affiche	Was es zeigt
+Processor	Procesador	Processador	Processeur	Prozessor
+Graphics card	Tarjeta gráfica	Placa de vídeo	Carte graphique	Grafikkarte
+Graphics card memory	Memoria gráfica	Memória de vídeo	Mémoire graphique	Grafikspeicher
+Time in this game	Tiempo en este juego	Tempo neste jogo	Temps dans ce jeu	Zeit in diesem Spiel
+Clock	Reloj	Relógio	Horloge	Uhr
+Layout	Disposición	Disposição	Disposition	Anordnung
+Row	Fila	Linha	Ligne	Zeile
+Column	Columna	Coluna	Colonne	Spalte
+Size	Tamaño	Tamanho	Taille	Größe
+See-through	Transparente	Transparente	Transparent	Durchsichtig
+None	Ninguno	Nenhum	Aucun	Keiner
+Corner	Esquina	Canto	Coin	Ecke
+Top left	Arriba izq.	Sup. esquerdo	Haut gauche	Oben links
+Top right	Arriba der.	Sup. direito	Haut droite	Oben rechts
+Bottom left	Abajo izq.	Inf. esquerdo	Bas gauche	Unten links
+Bottom right	Abajo der.	Inf. direito	Bas droite	Unten rechts
+Move it	Moverlo	Mover	Déplacer	Verschieben
+Done moving	Listo	Pronto	Terminé	Fertig
+Drag the overlay where you want it, then click Done moving	Arrástralo donde quieras y pulsa Listo	Arraste para onde quiser e clique em Pronto	Glisse-le où tu veux, puis clique sur Terminé	Zieh es, wohin du willst, dann klick Fertig
+Overlay spot saved	Posición guardada	Posição salva	Position enregistrée	Position gespeichert
+Show / hide now	Mostrar / ocultar	Mostrar / ocultar	Afficher / cacher	Zeigen / verstecken
+Reset the overlay to normal	Restablecer	Redefinir	Remettre par défaut	Overlay zurücksetzen
+Presets	Perfiles rápidos	Perfis rápidos	Profils rapides	Vorlagen
+A bunch of settings at once. Your look, games and lists stay as they are.	Varios ajustes de una vez. Tus juegos y listas no cambian.	Vários ajustes de uma vez. Seus jogos e listas não mudam.	Plusieurs réglages d'un coup. Tes jeux et tes listes ne changent pas.	Viele Einstellungen auf einmal. Deine Spiele und Listen bleiben, wie sie sind.
+Max FPS	FPS al máximo	FPS no máximo	FPS au maximum	Maximale FPS
+Laptop	Portátil	Notebook	Portable	Laptop
+Streamer	Streamer	Streamer	Streamer	Streamer
+How Headroom comes out of the box	Como viene Headroom de serie	Como o Headroom vem de fábrica	Headroom comme à l'installation	Headroom wie frisch installiert
+Everything for the game: optimizes when a game starts, no animations or background effects	Todo para el juego: optimiza al abrirlo, sin animaciones ni efectos	Tudo pelo jogo: otimiza ao abrir, sem animações nem efeitos	Tout pour le jeu : optimise au lancement, sans animations ni effets	Alles fürs Spiel: optimiert beim Start, keine Animationen oder Effekte
+Saves battery: leaves your power plan alone and keeps the background plain	Ahorra batería: no toca tu plan de energía y deja el fondo liso	Poupa bateria: não mexe no plano de energia e deixa o fundo liso	Économise la batterie : garde ton mode d'énergie et un fond uni	Spart Akku: lässt deinen Energieplan in Ruhe, schlichter Hintergrund
+No overlay or sounds on your stream, and nothing closes by itself	Sin overlay ni sonidos en tu directo, y nada se cierra solo	Sem overlay nem sons na live, e nada fecha sozinho	Ni overlay ni sons pendant ton stream, et rien ne se ferme tout seul	Kein Overlay, keine Töne im Stream, und nichts schließt von selbst
+Your own preset	Tu propio perfil	Seu próprio perfil	Ton propre profil	Deine eigene Vorlage
+Save my settings as a preset	Guardar mis ajustes como perfil	Salvar meus ajustes como perfil	Enregistrer mes réglages comme profil	Meine Einstellungen als Vorlage speichern
+Settings backup	Copia de ajustes	Cópia dos ajustes	Sauvegarde des réglages	Einstellungen sichern
+Save your settings to a file, or load them from one. Handy for a new PC. Your own picture is not in the file.	Guarda tus ajustes en un archivo o cárgalos. Útil para un PC nuevo. Tu imagen no se incluye.	Salve seus ajustes em um arquivo ou carregue. Útil para um PC novo. Sua imagem não vai junto.	Enregistre tes réglages dans un fichier ou charge-les. Pratique pour un nouveau PC. Ton image n'est pas incluse.	Speichere deine Einstellungen in einer Datei oder lade sie. Praktisch für einen neuen PC. Dein Bild ist nicht dabei.
+Save to a file	Guardar en archivo	Salvar em arquivo	Enregistrer un fichier	In Datei speichern
+Load from a file	Cargar de archivo	Carregar arquivo	Charger un fichier	Aus Datei laden
+Settings saved	Ajustes guardados	Ajustes salvos	Réglages enregistrés	Einstellungen gespeichert
+Sounds	Sonidos	Sons	Sons	Töne
+A small sound when you optimize, restore or start a game.	Un sonido al optimizar, restaurar o abrir un juego.	Um som ao otimizar, restaurar ou abrir um jogo.	Un petit son quand tu optimises, restaures ou lances un jeu.	Ein kleiner Ton beim Optimieren, Zurückholen oder Spielstart.
+Soft	Suave	Suave	Doux	Sanft
+Arcade	Arcade	Arcade	Arcade	Arcade
+Help	Ayuda	Ajuda	Aide	Hilfe
+New here, or missed what changed in the last update? Take the tour again or read what's new.	¿Eres nuevo o te perdiste lo último? Repite la visita o lee las novedades (en inglés).	Novo aqui ou perdeu a última atualização? Refaça o tour ou leia as novidades (em inglês).	Nouveau, ou tu as raté la dernière mise à jour ? Refais la visite ou lis les nouveautés (en anglais).	Neu hier oder das letzte Update verpasst? Mach die Tour nochmal oder lies die Neuigkeiten (auf Englisch).
+Show the tour again	Repetir la visita	Refazer o tour	Refaire la visite	Tour nochmal zeigen
+What's new in this version	Novedades de esta versión	Novidades desta versão	Nouveautés de cette version	Neu in dieser Version
+About and updates	Información y actualizaciones	Sobre e atualizações	À propos et mises à jour	Info und Updates
+Check for updates automatically	Buscar actualizaciones solo	Buscar atualizações sozinho	Chercher les mises à jour tout seul	Automatisch nach Updates suchen
+Once a day. Headroom always asks before installing anything	Una vez al día. Siempre pregunta antes de instalar	Uma vez por dia. Sempre pergunta antes de instalar	Une fois par jour. Il demande toujours avant d'installer	Einmal am Tag. Headroom fragt immer vor dem Installieren
+Check for updates now	Buscar ahora	Buscar agora	Chercher maintenant	Jetzt suchen
+Headroom is up to date	Headroom está al día	O Headroom está atualizado	Headroom est à jour	Headroom ist aktuell
+Update now	Actualizar ahora	Atualizar agora	Mettre à jour	Jetzt updaten
+Later	Más tarde	Depois	Plus tard	Später
+Language	Idioma	Idioma	Langue	Sprache
+Restart Headroom to switch	Reiniciar Headroom para cambiar	Reiniciar o Headroom para mudar	Redémarrer Headroom pour changer	Headroom neu starten, um zu wechseln
+Tips, the tour and the update notes are still in English.	Los consejos, la visita y las novedades siguen en inglés.	As dicas, o tour e as novidades continuam em inglês.	Les astuces, la visite et les nouveautés restent en anglais.	Tipps, Tour und Update-Notizen sind noch auf Englisch.
+Your games	Tus juegos	Seus jogos	Tes jeux	Deine Spiele
+installed	instalados	instalados	installés	installiert
+on your drives	en tus discos	nos seus discos	sur tes disques	auf deinen Laufwerken
+not played in 6+ months	sin jugar en 6+ meses	sem jogar há 6+ meses	pas joués depuis 6+ mois	seit 6+ Monaten nicht gespielt
+SORT	ORDEN	ORDEM	TRI	SORTIEREN
+Longest ago	Más antiguos	Mais antigos	Plus anciens	Am längsten her
+Recently played	Recientes	Recentes	Récents	Zuletzt gespielt
+Biggest	Más grandes	Maiores	Plus gros	Größte
+Check again	Volver a mirar	Verificar de novo	Revérifier	Nochmal prüfen
+Finding your games...	Buscando tus juegos...	Procurando seus jogos...	Recherche de tes jeux...	Suche deine Spiele...
+Finding your games and measuring them (big libraries take a few seconds)...	Buscando y midiendo tus juegos (puede tardar unos segundos)...	Procurando e medindo seus jogos (pode levar alguns segundos)...	Recherche et mesure de tes jeux (quelques secondes)...	Suche und messe deine Spiele (dauert ein paar Sekunden)...
+Looking through Steam, Epic, Riot, Xbox, GOG, Ubisoft, EA and Roblox...	Mirando en Steam, Epic, Riot, Xbox, GOG, Ubisoft, EA y Roblox...	Olhando Steam, Epic, Riot, Xbox, GOG, Ubisoft, EA e Roblox...	Recherche dans Steam, Epic, Riot, Xbox, GOG, Ubisoft, EA et Roblox...	Durchsuche Steam, Epic, Riot, Xbox, GOG, Ubisoft, EA und Roblox...
+Last-played dates come from Steam's own records. For other launchers, Headroom remembers each game from the first time it sees you play it.	Las fechas vienen de Steam. En otros launchers, Headroom las guarda desde la primera vez que te ve jugar.	As datas vêm da Steam. Nos outros launchers, o Headroom guarda desde a primeira vez que te vê jogar.	Les dates viennent de Steam. Pour les autres, Headroom les retient dès la première partie qu'il voit.	Die Daten kommen von Steam. Bei anderen Launchern merkt sich Headroom jedes Spiel ab dem ersten Mal.
+{0} of your games haven't been played in 6 months or more. Together they take up {1} - uninstalling them gets that space back.	{0} de tus juegos llevan 6 meses o más sin jugarse. Ocupan {1} en total; al desinstalarlos lo recuperas.	{0} dos seus jogos estão há 6 meses ou mais sem jogar. Ocupam {1} no total; desinstalar libera esse espaço.	{0} de tes jeux n'ont pas été lancés depuis 6 mois ou plus. Ils prennent {1} ; les désinstaller libère cette place.	{0} deiner Spiele hast du seit 6 Monaten oder länger nicht gespielt. Zusammen belegen sie {1}.
+Everything here has been played recently. Nice.	Has jugado a todo hace poco. Bien.	Você jogou tudo recentemente. Boa.	Tu as joué à tout récemment. Bien.	Alles vor Kurzem gespielt. Schön.
+Never played	Nunca jugado	Nunca jogado	Jamais joué	Nie gespielt
+Not tracked yet	Sin datos aún	Sem dados ainda	Pas encore suivi	Noch keine Daten
+Played today	Jugado hoy	Jogado hoje	Joué aujourd'hui	Heute gespielt
+Played yesterday	Jugado ayer	Jogado ontem	Joué hier	Gestern gespielt
+Playing now	Jugando ahora	Jogando agora	En cours	Läuft gerade
+Played {0} days ago	Hace {0} días	Há {0} dias	Il y a {0} jours	Vor {0} Tagen
+Played {0} weeks ago	Hace {0} semanas	Há {0} semanas	Il y a {0} semaines	Vor {0} Wochen
+Played {0} months ago	Hace {0} meses	Há {0} meses	Il y a {0} mois	Vor {0} Monaten
+No installed games found.	No se encontraron juegos.	Nenhum jogo encontrado.	Aucun jeu trouvé.	Keine Spiele gefunden.
+{0} free of {1}	{0} libres de {1}	{0} livres de {1}	{0} libres sur {1}	{0} frei von {1}
+{0} hidden	{0} ocultos	{0} ocultos	{0} cachés	{0} versteckt
+Get back disk space from junk files, forgotten giant files and copies of the same file.	Recupera espacio de basura, archivos gigantes olvidados y copias repetidas.	Recupere espaço de lixo, arquivos gigantes esquecidos e cópias repetidas.	Récupère de la place : fichiers inutiles, gros fichiers oubliés et doublons.	Hol dir Platz zurück: Müll, vergessene Riesendateien und doppelte Dateien.
+Disk cleaner	Limpiar disco	Limpar disco	Nettoyer le disque	Müll löschen
+Large files	Archivos grandes	Arquivos grandes	Gros fichiers	Große Dateien
+Duplicates	Duplicados	Duplicados	Doublons	Doppelte
+Duplicate files	Archivos duplicados	Arquivos duplicados	Fichiers en double	Doppelte Dateien
+Screenshots and clips	Capturas y clips	Capturas e clipes	Captures et clips	Screenshots und Clips
+Junk files	Archivos basura	Arquivos inúteis	Fichiers inutiles	Müll-Dateien
+Temporary files, crash reports and caches that Windows and your apps rebuild by themselves.	Temporales, informes de fallos y cachés que Windows y tus apps vuelven a crear solos.	Temporários, relatórios de erro e caches que o Windows e os apps recriam sozinhos.	Fichiers temporaires, rapports de plantage et caches que Windows et tes applis recréent tout seuls.	Temporäre Dateien, Absturzberichte und Caches, die Windows und Apps selbst neu anlegen.
+Measuring junk files...	Midiendo archivos basura...	Medindo arquivos inúteis...	Mesure des fichiers inutiles...	Messe Müll-Dateien...
+No junk found - nice and clean.	Sin basura, todo limpio.	Nada de lixo, tudo limpo.	Rien à nettoyer, tout est propre.	Kein Müll gefunden - alles sauber.
+Clean up	Limpiar	Limpar	Nettoyer	Aufräumen
+Temporary files	Archivos temporales	Arquivos temporários	Fichiers temporaires	Temporäre Dateien
+Recycle Bin	Papelera	Lixeira	Corbeille	Papierkorb
+Files you already deleted	Archivos que ya borraste	Arquivos que você já apagou	Fichiers déjà supprimés	Schon gelöschte Dateien
+Can't be undone	No se puede deshacer	Não dá para desfazer	Irréversible	Nicht rückgängig zu machen
+{0} selected	{0} seleccionado	{0} selecionado	{0} sélectionnés	{0} ausgewählt
+1 file - {0} selected	1 archivo - {0}	1 arquivo - {0}	1 fichier - {0}	1 Datei - {0} ausgewählt
+{0} files - {1} selected	{0} archivos - {1}	{0} arquivos - {1}	{0} fichiers - {1}	{0} Dateien - {1} ausgewählt
+{0} files - {1}, oldest first	{0} archivos - {1}, primero los más viejos	{0} arquivos - {1}, mais antigos primeiro	{0} fichiers - {1}, les plus anciens d'abord	{0} Dateien - {1}, älteste zuerst
+Pictures and recordings your games and apps saved. Nothing is picked for you.	Imágenes y grabaciones de tus juegos y apps. Nada viene marcado.	Imagens e gravações dos seus jogos e apps. Nada vem marcado.	Images et enregistrements de tes jeux et applis. Rien n'est coché d'avance.	Bilder und Aufnahmen deiner Spiele und Apps. Nichts ist vorausgewählt.
+All	Todo	Tudo	Tout	Alle
+1 month+	1 mes+	1 mês+	1 mois+	1 Monat+
+6 months+	6 meses+	6 meses+	6 mois+	6 Monate+
+1 year+	1 año+	1 ano+	1 an+	1 Jahr+
+Move to Recycle Bin	Mover a la papelera	Mover para a lixeira	Mettre à la corbeille	In den Papierkorb
+Looking for screenshots and recordings...	Buscando capturas y grabaciones...	Procurando capturas e gravações...	Recherche de captures et d'enregistrements...	Suche Screenshots und Aufnahmen...
+Nothing that old here.	Nada tan antiguo.	Nada tão antigo.	Rien d'aussi ancien.	So Altes gibt es hier nicht.
+No screenshots or recordings found.	No hay capturas ni grabaciones.	Nenhuma captura ou gravação.	Aucune capture ni enregistrement.	Keine Screenshots oder Aufnahmen.
+Windows screenshots	Capturas de Windows	Capturas do Windows	Captures Windows	Windows-Screenshots
+Steam screenshots	Capturas de Steam	Capturas da Steam	Captures Steam	Steam-Screenshots
+Screen recordings	Grabaciones de pantalla	Gravações de tela	Enregistrements d'écran	Bildschirmaufnahmen
+AMD recordings	Grabaciones de AMD	Gravações da AMD	Enregistrements AMD	AMD-Aufnahmen
+NVIDIA recordings	Grabaciones de NVIDIA	Gravações da NVIDIA	Enregistrements NVIDIA	NVIDIA-Aufnahmen
+Moved {0} files ({1}) to the Recycle Bin	{0} archivos ({1}) a la papelera	{0} arquivos ({1}) para a lixeira	{0} fichiers ({1}) mis à la corbeille	{0} Dateien ({1}) in den Papierkorb verschoben
+Moved {0} file ({1}) to the Recycle Bin	{0} archivo ({1}) a la papelera	{0} arquivo ({1}) para a lixeira	{0} fichier ({1}) mis à la corbeille	{0} Datei ({1}) in den Papierkorb verschoben
+Recycle {0} files?	¿Reciclar {0} archivos?	Reciclar {0} arquivos?	Mettre {0} fichiers à la corbeille ?	{0} Dateien in den Papierkorb?
+Recycle {0}?	¿Reciclar {0}?	Reciclar {0}?	Mettre {0} à la corbeille ?	{0} in den Papierkorb?
+These go to the Recycle Bin ({0}):	Esto va a la papelera ({0}):	Isto vai para a lixeira ({0}):	Ceci va à la corbeille ({0}) :	Das kommt in den Papierkorb ({0}):
+Changed your mind? You can restore them from the Recycle Bin until you empty it.	¿Cambias de idea? Puedes recuperarlos de la papelera hasta que la vacíes.	Mudou de ideia? Dá para recuperar da lixeira até você esvaziar.	Tu changes d'avis ? Tu peux les récupérer dans la corbeille tant qu'elle n'est pas vidée.	Anders überlegt? Du kannst sie aus dem Papierkorb holen, bis du ihn leerst.
+{0} of these are in OneDrive, so they also disappear from your other devices.	{0} están en OneDrive, así que también desaparecen de tus otros dispositivos.	{0} estão no OneDrive, então também somem dos seus outros aparelhos.	{0} sont dans OneDrive : ils disparaîtront aussi de tes autres appareils.	{0} davon liegen in OneDrive und verschwinden auch von deinen anderen Geräten.
+Hold to recycle	Mantén para reciclar	Segure para reciclar	Maintiens pour confirmer	Halten zum Löschen
+Hold to clean	Mantén para limpiar	Segure para limpar	Maintiens pour nettoyer	Halten zum Aufräumen
+Hold to remove	Mantén para quitar	Segure para remover	Maintiens pour retirer	Halten zum Entfernen
+Hold to load	Mantén para cargar	Segure para carregar	Maintiens pour charger	Halten zum Laden
+Keep holding...	Sigue pulsando...	Continue segurando...	Continue...	Weiter halten...
+Empty the Recycle Bin?	¿Vaciar la papelera?	Esvaziar a lixeira?	Vider la corbeille ?	Papierkorb leeren?
+These will be cleaned up:	Se va a limpiar:	Vai ser limpo:	Ce qui sera nettoyé :	Das wird aufgeräumt:
+Files in the Recycle Bin are gone for good after this. Everything else here is rebuilt automatically.	Lo de la papelera se borra para siempre. Lo demás se vuelve a crear solo.	O que está na lixeira some para sempre. O resto é recriado sozinho.	Le contenu de la corbeille sera perdu pour toujours. Le reste se recrée tout seul.	Dateien im Papierkorb sind danach endgültig weg. Alles andere wird automatisch neu angelegt.
+Load these settings?	¿Cargar estos ajustes?	Carregar estes ajustes?	Charger ces réglages ?	Diese Einstellungen laden?
+Your settings now get replaced by the ones in this file:	Tus ajustes actuales se cambian por los de este archivo:	Seus ajustes atuais são trocados pelos deste arquivo:	Tes réglages actuels seront remplacés par ceux de ce fichier :	Deine jetzigen Einstellungen werden durch diese Datei ersetzt:
+Headroom restarts to finish.	Headroom se reinicia para terminar.	O Headroom reinicia para terminar.	Headroom redémarre pour finir.	Headroom startet danach neu.
+Change folder	Cambiar carpeta	Mudar pasta	Changer de dossier	Ordner ändern
+Scan	Buscar	Procurar	Analyser	Suchen
+Pick a folder (or a whole drive) and press Scan.	Elige una carpeta (o un disco) y pulsa Buscar.	Escolha uma pasta (ou um disco) e clique em Procurar.	Choisis un dossier (ou un disque) et clique sur Analyser.	Wähl einen Ordner (oder ein Laufwerk) und klick Suchen.
+Checking your PC...	Revisando tu PC...	Verificando seu PC...	Vérification de ton PC...	Prüfe deinen PC...
+Settings and hardware that affect how well games run.	Ajustes y hardware que afectan a tus juegos.	Ajustes e hardware que afetam seus jogos.	Réglages et matériel qui influencent tes jeux.	Einstellungen und Hardware, die deine Spiele beeinflussen.
+Your PC is in great shape	Tu PC está genial	Seu PC está ótimo	Ton PC est en pleine forme	Dein PC ist top in Form
+{0} things are holding your PC back	{0} cosas frenan tu PC	{0} coisas seguram seu PC	{0} choses freinent ton PC	{0} Dinge bremsen deinen PC
+{0} small things to improve	{0} cosas pequeñas por mejorar	{0} coisas pequenas a melhorar	{0} petites choses à améliorer	{0} Kleinigkeiten zu verbessern
+Red items cost the most performance. Fixes marked "How to fix" happen outside Windows (in the BIOS), so Headroom can only explain them.	Lo rojo es lo que más frena. Los arreglos "How to fix" se hacen en la BIOS, así que Headroom solo los explica.	O vermelho é o que mais pesa. Os consertos "How to fix" são na BIOS, então o Headroom só explica.	Le rouge coûte le plus de performances. Les solutions « How to fix » se font dans le BIOS : Headroom ne peut que les expliquer.	Rot kostet am meisten Leistung. Alles mit "How to fix" geht nur im BIOS, das kann Headroom nur erklären.
+Share my PC	Compartir mi PC	Compartilhar meu PC	Partager mon PC	Meinen PC teilen
+Ping and network	Ping y red	Ping e rede	Ping et réseau	Ping und Netzwerk
+Testing...	Probando...	Testando...	Test...	Teste...
+Test again	Probar de nuevo	Testar de novo	Retester	Nochmal testen
+Great	Genial	Ótimo	Super	Super
+Laggy	Con lag	Com lag	Ça rame	Laggt
+Offline	Sin conexión	Sem conexão	Hors ligne	Offline
+Jitter (ping wobble)	Variación del ping	Variação do ping	Variation du ping	Ping-Schwankung
+Packet loss	Paquetes perdidos	Pacotes perdidos	Paquets perdus	Paketverlust
+Downloading now	Descargando ahora	Baixando agora	En téléchargement	Download jetzt
+Uploading now	Subiendo ahora	Enviando agora	En envoi	Upload jetzt
+Apps using the internet right now	Apps usando internet ahora	Apps usando a internet agora	Applis qui utilisent Internet	Apps, die gerade das Internet nutzen
+Pinging 1.1.1.1 (Cloudflare) and 8.8.8.8 (Google) twenty times each...	Midiendo el ping con 1.1.1.1 (Cloudflare) y 8.8.8.8 (Google)...	Medindo o ping com 1.1.1.1 (Cloudflare) e 8.8.8.8 (Google)...	Mesure du ping vers 1.1.1.1 (Cloudflare) et 8.8.8.8 (Google)...	Messe Ping zu 1.1.1.1 (Cloudflare) und 8.8.8.8 (Google)...
+Great for online games - your connection is quick and steady.	Genial para jugar online: conexión rápida y estable.	Ótimo para jogar online: conexão rápida e estável.	Parfait pour jouer en ligne : connexion rapide et stable.	Super für Online-Spiele: schnell und stabil.
+Fine for most games. Fast shooters may feel a little delay.	Bien para casi todo. En shooters rápidos puede notarse algo.	Bom para quase tudo. Em shooters rápidos pode atrasar um pouco.	Bien pour la plupart des jeux. Un léger délai possible dans les FPS rapides.	Gut für die meisten Spiele. Schnelle Shooter können leicht verzögert sein.
+1 connection	1 conexión	1 conexão	1 connexion	1 Verbindung
+{0} connections	{0} conexiones	{0} conexões	{0} connexions	{0} Verbindungen
+Hidden checks (not counted in your score)	Comprobaciones ocultas (no cuentan)	Verificações ocultas (não contam)	Tests masqués (pas comptés dans le score)	Versteckte Prüfungen (zählen nicht)
+Memory is tight for new games	Memoria justa para juegos nuevos	Memória apertada para jogos novos	Mémoire un peu juste pour les jeux récents	Speicher ist knapp für neue Spiele
+Big games plus a browser and Discord can fill 16 GB. Optimize helps; 32 GB removes the problem.	Un juego grande, el navegador y Discord llenan 16 GB. Optimizar ayuda; 32 GB lo arregla.	Um jogo grande, o navegador e o Discord enchem 16 GB. Otimizar ajuda; 32 GB resolve.	Un gros jeu, un navigateur et Discord remplissent 16 Go. Optimiser aide ; 32 Go règlent le problème.	Große Spiele, Browser und Discord füllen 16 GB. Optimieren hilft, 32 GB lösen es.
+Windows Game Mode is off	El Modo Juego está apagado	O Modo de Jogo está desligado	Le Mode Jeu est désactivé	Der Spielmodus ist aus
+Windows Game Mode	Modo Juego de Windows	Modo de Jogo do Windows	Mode Jeu de Windows	Windows-Spielmodus
+Game Mode stops Windows Update and other background work from interrupting games.	Evita que Windows Update y otras tareas interrumpan tus juegos.	Impede que o Windows Update e outras tarefas atrapalhem os jogos.	Il empêche Windows Update et le reste d'interrompre tes jeux.	Er verhindert, dass Windows Update und anderes deine Spiele stören.
+Windows gives games priority while they run.	Windows da prioridad a los juegos.	O Windows dá prioridade aos jogos.	Windows donne la priorité aux jeux.	Windows gibt Spielen Vorrang.
+Turn on	Activar	Ligar	Activer	Einschalten
+Turn off	Desactivar	Desligar	Désactiver	Ausschalten
+Only one memory stick	Solo un módulo de memoria	Só um pente de memória	Une seule barrette de mémoire	Nur ein Speicherriegel
+One stick runs in single-channel mode, which roughly halves memory bandwidth - games feel it.	Con uno solo la memoria va a la mitad de velocidad, y se nota en los juegos.	Com um só, a memória fica na metade da velocidade, e os jogos sentem.	Avec une seule, la mémoire va deux fois moins vite, et ça se sent en jeu.	Mit nur einem ist der Speicher etwa halb so schnell - das merkt man beim Spielen.
+Drive {0} is getting full	El disco {0} se está llenando	O disco {0} está enchendo	Le disque {0} se remplit	Laufwerk {0} wird voll
+Drive {0} is almost full	El disco {0} está casi lleno	O disco {0} está quase cheio	Le disque {0} est presque plein	Laufwerk {0} ist fast voll
+Drive {0} space	Espacio en {0}	Espaço em {0}	Espace sur {0}	Platz auf {0}
+{0} free	{0} libres	{0} livres	{0} libres	{0} frei
+Keep at least 15% free so Windows has room to work.	Deja al menos un 15% libre para que Windows trabaje bien.	Deixe pelo menos 15% livre para o Windows trabalhar.	Garde au moins 15 % de libre pour que Windows respire.	Lass mindestens 15 % frei, damit Windows Platz hat.
+Open Cleanup	Abrir Limpieza	Abrir Limpeza	Ouvrir Nettoyage	Aufräumen öffnen
+Plenty of room.	Hay sitio de sobra.	Tem espaço de sobra.	Il y a de la place.	Genug Platz.
+Mouse acceleration is on	La aceleración del ratón está activada	A aceleração do mouse está ligada	L'accélération de la souris est activée	Mausbeschleunigung ist an
+Most players turn it off so aiming feels the same at any hand speed.	Casi todos la quitan para apuntar igual a cualquier velocidad.	Quase todo mundo desliga para a mira ficar igual em qualquer velocidade.	La plupart des joueurs la coupent pour une visée régulière.	Die meisten schalten sie aus, damit Zielen immer gleich ist.
+Open mouse settings	Abrir ajustes del ratón	Abrir ajustes do mouse	Ouvrir les réglages souris	Mauseinstellungen öffnen
+Background recording	Grabación en segundo plano	Gravação em segundo plano	Enregistrement en arrière-plan	Hintergrundaufnahme
+Background recording is on	La grabación en segundo plano está activada	A gravação em segundo plano está ligada	L'enregistrement en arrière-plan est activé	Hintergrundaufnahme ist an
+Power plan	Plan de energía	Plano de energia	Mode d'énergie	Energieplan
+Headroom switches to High performance by itself while you play.	Headroom pone alto rendimiento solo mientras juegas.	O Headroom usa alto desempenho sozinho enquanto você joga.	Headroom passe tout seul en Performances élevées quand tu joues.	Headroom schaltet beim Spielen selbst auf Höchstleistung.
+Startup apps	Apps de inicio	Apps de inicialização	Applis au démarrage	Autostart-Apps
+Lots of apps start with Windows	Muchas apps se abren con Windows	Muitos apps abrem com o Windows	Beaucoup d'applis démarrent avec Windows	Viele Apps starten mit Windows
+Manage startup apps	Gestionar apps de inicio	Gerenciar apps	Gérer les applis	Autostart verwalten
+A reasonable number.	Una cantidad razonable.	Uma quantidade razoável.	Un nombre raisonnable.	Eine normale Anzahl.
+Your PC hasn't restarted in a while	Hace tiempo que no reinicias	Faz tempo que você não reinicia	Ton PC n'a pas redémarré depuis un moment	Dein PC wurde länger nicht neu gestartet
+Memory speed	Velocidad de la memoria	Velocidade da memória	Vitesse de la mémoire	Speichertempo
+Memory amount	Cantidad de memoria	Quantidade de memória	Quantité de mémoire	Speichermenge
+Plenty for gaming.	De sobra para jugar.	De sobra para jogar.	Largement assez pour jouer.	Reicht locker zum Spielen.
+Running at a fast profile.	Funciona a un perfil rápido.	Rodando num perfil rápido.	Elle tourne à un profil rapide.	Läuft mit schnellem Profil.
+CPU threads	Hilos de CPU	Threads da CPU	Threads du CPU	CPU-Threads
+Graphics driver ({0})	Controlador gráfico ({0})	Driver de vídeo ({0})	Pilote graphique ({0})	Grafiktreiber ({0})
+Graphics driver is old ({0})	Controlador gráfico antiguo ({0})	Driver de vídeo antigo ({0})	Pilote graphique ancien ({0})	Grafiktreiber ist alt ({0})
+Recent enough.	Bastante reciente.	Recente o bastante.	Assez récent.	Aktuell genug.
+Get latest driver	Buscar el último	Baixar o mais novo	Dernier pilote	Neuesten holen
+Open setting	Abrir ajuste	Abrir ajuste	Ouvrir le réglage	Einstellung öffnen
+{0} days old	de hace {0} días	de {0} dias atrás	vieux de {0} jours	{0} Tage alt
+{0} months old	de hace {0} meses	de {0} meses atrás	vieux de {0} mois	{0} Monate alt
+{0} days	{0} días	{0} dias	{0} jours	{0} Tage
+Down {0} points since {1}	{0} puntos menos desde {1}	{0} pontos a menos desde {1}	{0} points de moins depuis {1}	{0} Punkte weniger seit {1}
+Up {0} points since {1}	{0} puntos más desde {1}	{0} pontos a mais desde {1}	{0} points de plus depuis {1}	{0} Punkte mehr seit {1}
+Remove Windows bloatware	Quitar apps de relleno de Windows	Remover apps inúteis do Windows	Retirer les applis superflues de Windows	Windows-Ballast entfernen
+found on this PC	encontradas en este PC	encontrados neste PC	trouvées sur ce PC	auf diesem PC gefunden
+Uninstalls apps that came with Windows and that you don't use. Headroom checks this PC each time and lists only what's actually installed here. The Microsoft Store, Xbox sign-in, media codecs and system parts are never listed.	Desinstala apps que venían con Windows y no usas. Solo aparece lo que hay en este PC. La Microsoft Store, Xbox, los códecs y las partes del sistema nunca salen.	Desinstala apps que vieram com o Windows e você não usa. Só aparece o que existe neste PC. A Microsoft Store, o Xbox, os codecs e partes do sistema nunca aparecem.	Désinstalle les applis fournies avec Windows que tu n'utilises pas. Seul ce qui est installé ici s'affiche. Le Microsoft Store, Xbox, les codecs et le système ne sont jamais listés.	Deinstalliert Windows-Apps, die du nicht nutzt. Es steht nur da, was hier wirklich installiert ist. Microsoft Store, Xbox-Anmeldung, Codecs und Systemteile tauchen nie auf.
+Changed your mind? Anything removed can be reinstalled from the Microsoft Store - see 'Removed earlier' below.	¿Cambias de idea? Todo se puede reinstalar desde la Microsoft Store: mira abajo "Quitadas antes".	Mudou de ideia? Tudo pode ser reinstalado pela Microsoft Store: veja abaixo "Removidos antes".	Tu changes d'avis ? Tout se réinstalle depuis le Microsoft Store : voir « Retirées avant » plus bas.	Anders überlegt? Alles gibt es wieder im Microsoft Store - siehe unten "Früher entfernt".
+Select all 'safe'	Marcar las seguras	Marcar os seguros	Cocher les sûres	Alle sicheren wählen
+Clear	Limpiar	Limpar	Effacer	Leeren
+Remove selected	Quitar marcadas	Remover marcados	Retirer la sélection	Auswahl entfernen
+Remove {0} selected	Quitar {0}	Remover {0}	Retirer ({0})	{0} entfernen
+Safe to remove	Se puede quitar	Pode remover	Sans risque	Kann weg
+Nothing else depends on these.	Nada más depende de ellas.	Nada mais depende deles.	Rien d'autre n'en dépend.	Nichts anderes braucht sie.
+Think twice	Piénsalo bien	Pense bem	Réfléchis bien	Lieber nochmal überlegen
+Some people use these - only remove what you're sure about.	Hay quien las usa: quita solo lo que tengas claro.	Tem gente que usa: remova só o que tiver certeza.	Certains les utilisent : ne retire que ce dont tu es sûr.	Manche nutzen sie - entferne nur, wo du sicher bist.
+Removed earlier	Quitadas antes	Removidos antes	Retirées avant	Früher entfernt
+Remove these apps?	¿Quitar estas apps?	Remover estes apps?	Retirer ces applis ?	Diese Apps entfernen?
+Remove {0} apps?	¿Quitar {0} apps?	Remover {0} apps?	Retirer {0} applis ?	{0} Apps entfernen?
+They'll be uninstalled from your Windows account:	Se desinstalarán de tu cuenta de Windows:	Serão desinstalados da sua conta do Windows:	Elles seront désinstallées de ton compte Windows :	Sie werden aus deinem Windows-Konto deinstalliert:
+Their data and settings for these apps are deleted too. You can reinstall any of them from the Microsoft Store later.	También se borran sus datos y ajustes. Puedes reinstalarlas luego desde la Microsoft Store.	Os dados e ajustes delas também são apagados. Dá para reinstalar depois pela Microsoft Store.	Leurs données et réglages sont aussi supprimés. Tu peux les réinstaller depuis le Microsoft Store.	Ihre Daten und Einstellungen werden auch gelöscht. Du kannst sie später im Microsoft Store neu installieren.
+Rules for {0}	Reglas de {0}	Regras de {0}	Règles pour {0}	Regeln für {0}
+These only count while this game is running. Normal means the same as in Settings.	Solo cuentan con este juego abierto. Normal es lo mismo que en Ajustes.	Só valem com este jogo aberto. Normal é igual aos Ajustes.	Elles ne comptent que pendant ce jeu. Normal = comme dans Réglages.	Gelten nur, solange dieses Spiel läuft. Normal heißt wie in den Einstellungen.
+Remove these rules	Quitar estas reglas	Remover estas regras	Retirer ces règles	Diese Regeln entfernen
+High CPU priority	Prioridad alta de CPU	Prioridade alta de CPU	Priorité CPU haute	Hohe CPU-Priorität
+High performance power plan	Plan de alto rendimiento	Plano de alto desempenho	Mode Performances élevées	Höchstleistungs-Energieplan
+Faster, but uses more electricity	Más rápido, pero gasta más luz	Mais rápido, mas gasta mais energia	Plus rapide, mais consomme plus	Schneller, braucht aber mehr Strom
+Show the CPU, RAM and GPU readout by itself	Mostrar CPU, RAM y GPU solo	Mostrar CPU, RAM e GPU sozinho	Afficher CPU, RAM et GPU tout seul	CPU, RAM und GPU von selbst zeigen
+Optimize when it starts	Optimizar al abrirlo	Otimizar ao abrir	Optimiser au lancement	Beim Start optimieren
+Closes your safe to close apps, and reopens them after	Cierra lo que se puede cerrar y lo reabre después	Fecha o que pode fechar e reabre depois	Ferme les applis sans risque et les rouvre après	Schließt Apps, die weg können, und öffnet sie danach
+Normal (on)	Normal (sí)	Normal (sim)	Normal (oui)	Normal (an)
+Normal (off)	Normal (no)	Normal (não)	Normal (non)	Normal (aus)
+Leave these open for this game	Dejar abiertas con este juego	Deixar abertos com este jogo	Laisser ouvertes pour ce jeu	Bei diesem Spiel offen lassen
+Usually closed by Optimize. Click the ones you still want.	Optimizar suele cerrarlas. Haz clic en las que quieras.	Otimizar costuma fechar. Clique nos que quer manter.	Optimiser les ferme d'habitude. Clique sur celles que tu veux garder.	Optimieren schließt sie sonst. Klick an, was offen bleiben soll.
+Close these too	Cerrar también estas	Fechar também estes	Fermer aussi celles-ci	Diese auch schließen
+Usually left open. They close without asking, even in the middle of a call or a song.	Suelen quedarse abiertas. Se cierran sin preguntar, incluso en plena llamada o canción.	Costumam ficar abertos. Fecham sem perguntar, até no meio de uma chamada ou música.	D'habitude laissées ouvertes. Elles se ferment sans demander, même en plein appel.	Bleiben sonst offen. Sie schließen ohne Nachfrage, auch mitten im Anruf oder Lied.
+FPS cap	Límite de FPS	Limite de FPS	Limite de FPS	FPS-Limit
+Give it a name you like, or put it in a group.	Ponle el nombre que quieras o métela en un grupo.	Dê o nome que quiser ou ponha em um grupo.	Donne-lui le nom que tu veux, ou mets-la dans un groupe.	Gib ihr einen Namen oder leg sie in eine Gruppe.
+Group	Grupo	Grupo	Groupe	Gruppe
+No group	Sin grupo	Sem grupo	Aucun groupe	Keine Gruppe
+New group	Nuevo grupo	Novo grupo	Nouveau groupe	Neue Gruppe
+Close it?	¿Cerrarla?	Fechar?	La fermer ?	Schließen?
+Close {0}?	¿Cerrar {0}?	Fechar {0}?	Fermer {0} ?	{0} schließen?
+Looks like you might be using it:	Parece que la estás usando:	Parece que você está usando:	On dirait que tu l'utilises :	Sieht aus, als nutzt du sie gerade:
+It's using your microphone right now - voice call?	Está usando el micrófono. ¿Una llamada?	Está usando o microfone. Uma chamada?	Elle utilise ton micro. Un appel ?	Sie nutzt gerade dein Mikro. Ein Anruf?
+It's playing sound right now	Está reproduciendo sonido	Está tocando som	Elle joue du son	Sie spielt gerade Ton ab
+Keep it open	Dejarla abierta	Manter aberto	La garder ouverte	Offen lassen
+Close it	Cerrarla	Fechar	La fermer	Schließen
+Always keep it open	Dejarla siempre abierta	Manter sempre aberto	Toujours la garder ouverte	Immer offen lassen
+Always close it	Cerrarla siempre	Fechar sempre	Toujours la fermer	Immer schließen
+What's new	Novedades	Novidades	Nouveautés	Neuigkeiten
+Nice, got it	Vale, entendido	Beleza, entendi	OK, compris	Alles klar
+My gaming PC	Mi PC gamer	Meu PC gamer	Mon PC gamer	Mein Gaming-PC
+Graphics	Gráfica	Vídeo	Graphismes	Grafik
+Storage	Disco	Armazenamento	Stockage	Speicherplatz
+System	Sistema	Sistema	Système	System
+Not tested yet	Sin probar	Ainda não testado	Pas encore testé	Noch nicht getestet
+Run benchmark	Hacer prueba	Fazer teste	Lancer le test	Test starten
+Run again	Repetir	Repetir	Relancer	Nochmal
+Save picture	Guardar imagen	Salvar imagem	Enregistrer l'image	Bild speichern
+Copy picture	Copiar imagen	Copiar imagem	Copier l'image	Bild kopieren
+Skip the tour	Saltar la visita	Pular o tour	Passer la visite	Tour überspringen
+Back	Atrás	Voltar	Retour	Zurück
+Next	Siguiente	Próximo	Suivant	Weiter
+Open Headroom	Abrir Headroom	Abrir o Headroom	Ouvrir Headroom	Headroom öffnen
+Optimize now	Optimizar ahora	Otimizar agora	Optimiser maintenant	Jetzt optimieren
+Quit	Salir	Sair	Quitter	Beenden
+Pinging 1.1.1.1 and 8.8.8.8 twenty times each...	Midiendo el ping con 1.1.1.1 y 8.8.8.8...	Medindo o ping com 1.1.1.1 e 8.8.8.8...	Mesure du ping vers 1.1.1.1 et 8.8.8.8...	Messe Ping zu 1.1.1.1 und 8.8.8.8...
+Measuring...	Midiendo...	Medindo...	Mesure...	Messe...
+Old Windows Update files need admin - open Windows Disk Cleanup	Lo viejo de Windows Update requiere administrador: abre el Liberador de espacio	Arquivos antigos do Windows Update exigem administrador: abra a Limpeza de Disco	Les anciens fichiers Windows Update demandent les droits admin : ouvrir le Nettoyage de disque	Alte Windows-Update-Dateien brauchen Adminrechte - Datenträgerbereinigung öffnen
+First colour	Primer color	Primeira cor	Première couleur	Erste Farbe
+Middle colour	Color central	Cor do meio	Couleur du milieu	Mittlere Farbe
+Last colour	Último color	Última cor	Dernière couleur	Letzte Farbe
+A theme is 3 colours that blend into each other. Click a circle, then pick a colour for it. Headroom changes as you go, so you can see how it looks.	Un tema son 3 colores que se mezclan. Pulsa un círculo y elige su color. Verás el cambio al momento.	Um tema são 3 cores que se misturam. Clique num círculo e escolha a cor. Você vê a mudança na hora.	Un thème, c'est 3 couleurs qui se fondent. Clique sur un cercle et choisis sa couleur. Tu vois le résultat en direct.	Ein Thema sind 3 Farben, die ineinander übergehen. Klick auf einen Kreis und wähl eine Farbe. Du siehst es sofort.
+Show my game in my Discord status	Mostrar mi juego en mi estado de Discord	Mostrar meu jogo no meu status do Discord	Afficher mon jeu dans mon statut Discord	Mein Spiel im Discord-Status zeigen
+Your friends see the game, how long you've played and how much memory Headroom freed	Tus amigos ven el juego, cuánto llevas y la memoria liberada	Seus amigos veem o jogo, há quanto tempo você joga e a memória liberada	Tes amis voient le jeu, ton temps de jeu et la mémoire libérée	Deine Freunde sehen das Spiel, wie lange du spielst und wie viel Speicher frei wurde
+Checking what's installed on this PC...	Mirando qué hay instalado en este PC...	Vendo o que está instalado neste PC...	Recherche de ce qui est installé sur ce PC...	Prüfe, was auf diesem PC installiert ist...
+Nothing to remove - this PC is clean.	Nada que quitar: este PC está limpio.	Nada para remover: este PC está limpo.	Rien à retirer : ce PC est propre.	Nichts zu entfernen - dieser PC ist sauber.
+Click one to reinstall it from the Microsoft Store.	Haz clic en una para reinstalarla desde la Microsoft Store.	Clique em um para reinstalar pela Microsoft Store.	Clique sur une appli pour la réinstaller depuis le Microsoft Store.	Klick eine an, um sie im Microsoft Store neu zu installieren.
+Removing...	Quitando...	Removendo...	Suppression...	Entferne...
+App	App	App	Appli	App
+A new version is available	Hay una versión nueva	Há uma versão nova	Une nouvelle version est disponible	Es gibt eine neue Version
+A picture of your PC to show your friends. Copy it, then paste it in Discord with Ctrl+V. It never includes your Windows user name or PC name.	Una imagen de tu PC para tus amigos. Cópiala y pégala en Discord con Ctrl+V. Nunca incluye tu usuario ni el nombre del PC.	Uma imagem do seu PC para os amigos. Copie e cole no Discord com Ctrl+V. Nunca inclui seu usuário nem o nome do PC.	Une image de ton PC pour tes amis. Copie-la et colle-la dans Discord avec Ctrl+V. Elle ne contient jamais ton nom d'utilisateur ni celui du PC.	Ein Bild von deinem PC für Freunde. Kopier es und füg es in Discord mit Strg+V ein. Dein Benutzername und PC-Name sind nie dabei.
+A 15-second speed test of your processor and memory. Close your game first for the best score.	Prueba de 15 segundos del procesador y la memoria. Cierra el juego antes para sacar más nota.	Teste de 15 segundos do processador e da memória. Feche o jogo antes para a melhor nota.	Un test de 15 secondes du processeur et de la mémoire. Ferme ton jeu avant pour un meilleur score.	15-Sekunden-Test für Prozessor und Speicher. Schließ vorher dein Spiel für den besten Wert.
+PC HEALTH	SALUD DEL PC	SAÚDE DO PC	SANTÉ DU PC	PC-CHECK
+BENCHMARK SCORE	PUNTUACIÓN	PONTUAÇÃO	SCORE	PUNKTE
+Checking...	Mirando...	Verificando...	Vérification...	Prüfe...
+{0} of {1} in use	{0} de {1} en uso	{0} de {1} em uso	{0} sur {1} utilisés	{0} von {1} belegt
+Playing	En uso	Em uso	En cours	Läuft
+Always shown	Siempre visible	Sempre visível	Toujours visible	Immer sichtbar
+Remove this preset	Quitar este perfil	Remover este perfil	Retirer ce profil	Vorlage entfernen
+Same as in Settings	Igual que en Ajustes	Igual aos Ajustes	Comme dans Réglages	Wie in den Einstellungen
+Rules	Reglas	Regras	Règles	Regeln
+Search your games	Buscar en tus juegos	Buscar nos seus jogos	Chercher dans tes jeux	Deine Spiele durchsuchen
+Hardware-accelerated GPU scheduling is off	La programación de GPU por hardware está apagada	O agendamento de GPU por hardware está desligado	La planification GPU matérielle est désactivée	Hardwarebeschleunigte GPU-Planung ist aus
+Hardware-accelerated GPU scheduling	Programación de GPU por hardware	Agendamento de GPU por hardware	Planification GPU matérielle	Hardwarebeschleunigte GPU-Planung
+Turning it on can lower latency a little in some games. It needs a restart.	Activarla puede bajar un poco la latencia en algunos juegos. Hay que reiniciar.	Ligar pode baixar um pouco a latência em alguns jogos. Precisa reiniciar.	L'activer peut réduire un peu la latence dans certains jeux. Il faut redémarrer.	Einschalten kann die Verzögerung in manchen Spielen etwas senken. Neustart nötig.
+How to fix: use two matching sticks in the slots your motherboard manual recommends (usually slots 2 and 4).	Solución: usa dos módulos iguales en las ranuras que diga el manual de tu placa (casi siempre la 2 y la 4).	Solução: use dois pentes iguais nos slots que o manual da placa-mãe indica (quase sempre 2 e 4).	Solution : mets deux barrettes identiques dans les emplacements indiqués par le manuel (souvent 2 et 4).	Lösung: zwei gleiche Riegel in die Steckplätze aus dem Mainboard-Handbuch stecken (meist 2 und 4).
+Graphics shader caches	Cachés de sombreadores	Caches de shaders	Caches de shaders	Shader-Caches
+Crash dumps and error reports	Informes de fallos	Relatórios de erros	Rapports de plantage	Absturzberichte
+Steam web cache	Caché web de Steam	Cache web da Steam	Cache web de Steam	Steam-Webcache
+Discord cache	Caché de Discord	Cache do Discord	Cache de Discord	Discord-Cache
+{0} cache	Caché de {0}	Cache do {0}	Cache de {0}	{0}-Cache
+Close {0} first	Cierra {0} antes	Feche {0} antes	Ferme {0} d'abord	Erst {0} schließen
+Leftovers apps were supposed to delete (only files older than a day)	Restos que las apps debían borrar (solo de más de un día)	Restos que os apps deviam apagar (só com mais de um dia)	Restes que les applis devaient supprimer (plus d'un jour)	Reste, die Apps löschen sollten (nur älter als ein Tag)
+Saved when programs crash - only useful to developers	Se guardan cuando falla un programa, solo sirven a desarrolladores	Salvos quando um programa trava, só servem a desenvolvedores	Créés quand un programme plante, utiles seulement aux développeurs	Entstehen bei Abstürzen - nur für Entwickler nützlich
+DirectX, AMD and NVIDIA caches. Fixes some glitches, but games stutter a little until they rebuild it	Cachés de DirectX, AMD y NVIDIA. Arregla fallos visuales, pero los juegos irán a tirones un rato	Caches de DirectX, AMD e NVIDIA. Corrige falhas visuais, mas os jogos engasgam um pouco no início	Caches DirectX, AMD et NVIDIA. Corrige des bugs visuels, mais les jeux saccadent un peu au début	DirectX-, AMD- und NVIDIA-Caches. Behebt Grafikfehler, aber Spiele ruckeln anfangs etwas
+Store and community pages Steam saved	Páginas de tienda y comunidad que guardó Steam	Páginas da loja e comunidade salvas pela Steam	Pages du magasin et de la communauté gardées par Steam	Gespeicherte Shop- und Community-Seiten
+Images and videos Discord saved from chats	Imágenes y vídeos que Discord guardó de los chats	Imagens e vídeos que o Discord salvou dos chats	Images et vidéos des chats gardées par Discord	Bilder und Videos aus Discord-Chats
+Saved copies of websites. Logins and history are not touched	Copias de webs. No toca tus sesiones ni el historial	Cópias de sites. Não mexe nos logins nem no histórico	Copies de sites. Tes connexions et ton historique ne changent pas	Kopien von Webseiten. Logins und Verlauf bleiben
+Games may stutter once	Puede haber tirones una vez	Jogos podem engasgar uma vez	Saccades possibles une fois	Spiele ruckeln evtl. einmal

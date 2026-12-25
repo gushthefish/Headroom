@@ -12,8 +12,8 @@ using System.Management.Automation.Runspaces;
 [assembly: AssemblyTitle("Headroom")]
 [assembly: AssemblyProduct("Headroom")]
 [assembly: AssemblyDescription("Frees up memory and CPU, and boosts your games")]
-[assembly: AssemblyVersion("2.5.2.0")]
-[assembly: AssemblyFileVersion("2.5.2.0")]
+[assembly: AssemblyVersion("3.0.0.0")]
+[assembly: AssemblyFileVersion("3.0.0.0")]
 
 static class Program
 {
@@ -54,7 +54,9 @@ static class Program
         Unpack("Headroom.xaml", dataDir, true);
         Unpack("Native.cs", dataDir, true);
         Unpack("Headroom.Features.ps1", dataDir, true);
+        Unpack("Headroom.More.ps1", dataDir, true);
         Unpack("bloatware.json", dataDir, true);
+        Unpack("languages.txt", dataDir, true);
         Unpack("headroom-config.json", dataDir, false);
 
         Environment.SetEnvironmentVariable("HEADROOM_EXE", Application.ExecutablePath);

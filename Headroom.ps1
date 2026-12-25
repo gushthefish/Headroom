@@ -21,7 +21,7 @@ $HighPerfGuid = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
 $Threads      = [Environment]::ProcessorCount
 $MySession    = (Get-Process -Id $PID).SessionId
 
-Add-Type -Path (Join-Path $Here 'Native.cs')
+Add-Type -Path (Join-Path $Here 'Native.cs') -ReferencedAssemblies PresentationCore, PresentationFramework, WindowsBase, System.Xaml, System.Core
 
 $GameDirPattern = '\\steamapps\\common\\|\\Epic Games\\(?!Launcher\\)|\\Riot Games\\(?!Riot Client\\)|\\XboxGames\\|\\GOG Games\\|\\GOG Galaxy\\Games\\|\\EA Games\\|\\Ubisoft Game Launcher\\games\\'
 $NotGames       = '^(unitycrashhandler(32|64)|crashreportclient|easyanticheat.*|beservice|start_protected_game|vc_redist.*|dxsetup|ue4prereqsetup.*|steam|steamwebhelper|epicgameslauncher|riotclientservices)$'
@@ -49,6 +49,12 @@ $ConfigDefaults = [ordered]@{
     customThemes = @(); corners = 'normal'; textSize = 'normal'; font = 'clean'; animSpeed = 'normal'; gaugeStyle = 'ring'
     tabOrder = @('apps', 'games', 'cleanup', 'health', 'settings', 'danger'); hiddenTabs = @(); startPage = 'apps'
     gameCardSize = 'normal'; hiddenGames = @(); startMenu = $true
+    gameProfiles = @(); appNames = @(); appGroups = @(); appSort = 'ram'
+    ovOrder = @('cpu', 'ram', 'gpu', 'vram', 'played', 'clock'); ovHidden = @('played'); ovLayout = 'row'; ovSize = 'normal'; ovBack = 'dark'; ovX = -1.0; ovY = -1.0
+    sounds = 'off'; discordStatus = $false; hiddenChecks = @()
+    bgMode = 'still'; bgDim = 'medium'
+    lightMode = 'dark'; myPresets = @()
+    language = 'en'
 }
 
 # ================================================================== danger zone (bloatware)
@@ -139,7 +145,64 @@ $LookFonts   = [ordered]@{
 }
 $script:LookCR = [ordered]@{}; $script:LookFS = [ordered]@{}
 function Get-AnimFactor { $f = $LookAnim[[string]$script:Cfg.animSpeed]; if ($null -eq $f) { 1.0 } else { [double]$f } }
+# Light mode (2.9): every dark colour in the window, and what it turns into. Colours that aren't listed stay the same.
+$LightMap = @{
+    '090D17' = 'EDF0F7'; 'C0101626' = 'E6FFFFFF'; 'E6141B2C' = 'F2FFFFFF'; 'E6101626' = 'F2FAFBFE'; '141B2C' = 'FFFFFF'; '141B2B' = 'E3E8F2'
+    '121A2B' = 'F1F4FA'; '121A2C' = 'EEF2FA'; '111827' = 'F6F8FC'; '0E1424' = 'F1F4FA'; '0E1422' = 'F6F8FC'; '161E30' = 'FFFFFF'; '161E31' = 'EEF2FA'; '12223040' = '141A2236'
+    '1B2440' = 'E4E9F5'; '18203A' = 'E9EDF7'; '1A2236' = 'DDE3EF'; '1A2234' = 'CFD6E4'; '222C46' = 'E4E9F5'; '1F2942' = 'EEF2FA'
+    '232D46' = 'D3DAE8'; '2A3552' = 'C6CFE0'; '33405E' = 'BAC4D8'; '3A4870' = '94A2C0'; '3A4560' = '94A2C0'; '1F2840' = 'DDE3EF'
+    'F2F5FA' = '0F1626'; 'E8ECF4' = '1A2236'; 'C9D1E2' = '36415A'; 'AEB6C8' = '4B566F'; '8B95AD' = '56617A'; '8A94AA' = '56617A'; '566078' = '6B7690'; 'F1F4FA' = '0F1626'
+    'F2141A2B' = 'FCFFFFFF'; 'F7141A2B' = 'FCFFFFFF'; 'F21B2338' = 'FCFFFFFF'; 'D90B1020' = 'E6FFFFFF'; 'F7121827' = 'FCFFFFFF'
+    '0FFFFFFF' = '0A1A2236'; '0CFFFFFF' = '081A2236'; '12FFFFFF' = '0F1A2236'
+    '2A1520' = 'FDE8EC'; '1F1220' = 'FDECF0'; '3A1624' = 'FBD5DC'; 'F2160F1A' = 'FCFFF7F8'; 'E62A1220' = 'F2FDE8EC'; 'E6141A2B' = 'F2FFFFFF'; 'FECDD3' = '9F1239'
+    'FBBF24' = 'B45309'; '2DD4BF' = '0F766E'; '34D399' = '047857'; 'FB7185' = 'BE123C'; '38BDF8' = '0369A1'; 'A78BFA' = '6D28D9'; '22D3EE' = '0E7490'; 'FB923C' = 'C2410C'
+}
+function Test-LightWanted {
+    if ($script:Cfg.lightMode -ne 'windows') { return $script:Cfg.lightMode -eq 'light' }
+    try { [int](Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction Stop).AppsUseLightTheme -eq 1 } catch { $false }
+}
+function Get-LookColor([string]$hex) {
+    $k = $hex.TrimStart('#').ToUpper()
+    if ($script:IsLight -and $LightMap.ContainsKey($k)) { '#' + $LightMap[$k] } else { $hex }
+}
+$script:LookColors = @{}
+# Turns the dark colours in the window into named ones that light mode can swap. The share picture always stays dark.
+function ConvertTo-LightXaml([string]$text) {
+    $ev = [Text.RegularExpressions.MatchEvaluator] {
+        param($m)
+        $k = $m.Groups[2].Value.ToUpper()
+        if (-not $LightMap.ContainsKey($k)) { return $m.Value }
+        $script:LookColors[$k] = $true
+        $m.Groups[1].Value + '"{DynamicResource C_' + $k + '}"'
+    }
+    $a = $text.IndexOf('<Border x:Name="ShareCard"'); $z = $text.IndexOf('<!-- end of share card -->')
+    $parts = @($text.Substring(0, $a), $text.Substring($a, $z - $a), $text.Substring($z))
+    foreach ($i in 0, 2) {
+        $parts[$i] = [regex]::Replace($parts[$i], '(\s(?:Background|BorderBrush|Foreground|Fill|Stroke)=)"#([0-9A-Fa-f]{6,8})"', $ev)
+        $parts[$i] = [regex]::Replace($parts[$i], '(Property="(?:Background|BorderBrush|Foreground|Fill|Stroke)" Value=)"#([0-9A-Fa-f]{6,8})"', $ev)
+        $parts[$i] = [regex]::Replace($parts[$i], '\{StaticResource (Muted|Faint|Line|CardBg)\}', '{DynamicResource $1}')
+    }
+    $gs = [Text.RegularExpressions.MatchEvaluator] { param($m) $k = $m.Groups[1].Value.ToUpper(); if ($k -notin 'E62A1220', 'E6141A2B') { return $m.Value }; $script:LookColors[$k] = $true; 'Color="{DynamicResource K_' + $k + '}"' }
+    $parts[2] = [regex]::Replace($parts[2], 'Color="#([0-9A-Fa-f]{8})"', $gs); $parts[0] = [regex]::Replace($parts[0], 'Color="#([0-9A-Fa-f]{8})"', $gs)
+    $res = ''; foreach ($k in 'E62A1220', 'E6141A2B') { $res += "`r`n    <Color x:Key=""K_$k"">#$k</Color>" }
+    foreach ($k in $script:LookColors.Keys) { $res += "`r`n    <SolidColorBrush x:Key=""C_$k"" Color=""#$k""/>" }
+    ([regex]'<Window\.Resources>').Replace(($parts -join ''), '<Window.Resources>' + $res, 1)
+}
+
+# Languages (3.0): puts the words in the window into your language. languages.txt has one line per sentence.
+function ConvertTo-LangXaml([string]$text) {
+    if ([string]$script:Cfg.language -in '', 'en') { return $text }
+    try { if (-not [Headroom.Lang]::Load((Join-Path $Here 'languages.txt'), [string]$script:Cfg.language)) { return $text } } catch { Write-ErrorLog $_; return $text }
+    $ev = [Text.RegularExpressions.MatchEvaluator] {
+        param($m)
+        $en = [Net.WebUtility]::HtmlDecode($m.Groups[2].Value); $t = [Headroom.Lang]::T($en)
+        if ($t -ceq $en) { $m.Value } else { $m.Groups[1].Value + '"' + [Security.SecurityElement]::Escape($t) + '"' }
+    }
+    [regex]::Replace($text, '(\s(?:Text|Content|ToolTip)=)"([^"{][^"]*)"', $ev)
+}
+
 function ConvertTo-LookXaml([string]$text) {
+    $text = ConvertTo-LightXaml $text
     $crEval = [Text.RegularExpressions.MatchEvaluator] {
         param($m)
         $v = $m.Groups[2].Value
@@ -278,9 +341,30 @@ function Invoke-Migration {
 
 function Get-ActivePowerGuid { if ((powercfg /getactivescheme) -match '([0-9a-fA-F-]{36})') { $Matches[1] } }
 
+# ================================================================== rules per game (2.6 Your Rules)
+# A rule is 'on', 'off' or 'def' (use the normal setting).
+$GameRuleSettings = @{ boost = 'boostGames'; power = 'gamePowerPlan'; optimize = 'autoOptimizeOnGame'; overlay = 'overlayAuto' }
+$script:GameProfile = $null
+function Find-GameProfile([string]$path, [string]$exe) {
+    $hit = $null; $best = -1
+    foreach ($gp in @($script:Cfg.gameProfiles)) {
+        if (-not $gp) { continue }
+        $dir = [string]$gp.path
+        if ($dir -and $path -and $path.StartsWith($dir.TrimEnd('\') + '\', 'OrdinalIgnoreCase')) { if ($dir.Length -gt $best) { $hit = $gp; $best = $dir.Length } }
+        elseif ($gp.exe -and $exe -and [string]$gp.exe -eq $exe -and $best -lt 0) { $hit = $gp; $best = 0 }
+    }
+    $hit
+}
+function Test-GameRule([string]$rule, $gp = $script:GameProfile) {
+    $v = if ($gp) { [string]$gp.$rule } else { '' }
+    if ($v -eq 'on') { return $true }
+    if ($v -eq 'off') { return $false }
+    [bool]$script:Cfg.($GameRuleSettings[$rule])
+}
+
 # High performance is wanted while a game runs (if enabled) or while optimized (if enabled).
 function Sync-PowerPlan([bool]$gameRunning) {
-    $want = ($gameRunning -and $script:Cfg.gamePowerPlan) -or ((Get-State).optimized -and $script:Cfg.optimizeUsesPowerPlan)
+    $want = ($gameRunning -and (Test-GameRule 'power')) -or ((Get-State).optimized -and $script:Cfg.optimizeUsesPowerPlan)
     $s = Get-State
     if ($want -and -not $s.powerPrev) {
         $cur = Get-ActivePowerGuid
@@ -420,19 +504,21 @@ function Get-AppScan($procs) {
         $type = if ($g.Def) { $g.Def.type } else { 'other' }
         $live = $g.Mic -or $g.AudioNow -or $g.AudioOpen
         $locked = $g.AllService -or ($cfg.autoRestarts -contains $g.Name)
-        $reopened = $cfg.reopenedDuringGame -contains $g.Name
+        $reopened = $cfg.reopenedDuringGame -contains $g.Name -or $cfg.reopenedDuringGame -contains $g.Label
+        $keepIt = $cfg.alwaysKeep -contains $g.Name -or $cfg.alwaysKeep -contains $g.Label
+        $closeIt = $cfg.alwaysClose -contains $g.Name -or $cfg.alwaysClose -contains $g.Label
         if ($locked -and $reopened) { $cfg.reopenedDuringGame = @($cfg.reopenedDuringGame | Where-Object { $_ -ne $g.Name }); $reopened = $false; $healed = $true }
         $group =
             if     ($locked) { 'locked' }
-            elseif ($cfg.alwaysKeep  -contains $g.Name) { 'kept' }
-            elseif ($cfg.alwaysClose -contains $g.Name) { 'suggest' }
+            elseif ($keepIt) { 'kept' }
+            elseif ($closeIt) { 'suggest' }
             elseif ($type -eq 'ask' -or $live -or $reopened) { 'ask' }
             elseif ($type -eq 'suggest') { 'suggest' }
             else { 'other' }
         $why = if ($locked) { 'Run by a Windows service - it restarts as soon as it''s closed' } elseif ($g.Def) { $g.Def.why } elseif ($g.HasWindow) { 'Open window - not on Headroom''s list' } else { 'Background app - not on Headroom''s list' }
         $g | Add-Member -NotePropertyMembers @{
             Group = $group; Type = $type; Why = $why; Reopened = $reopened; Locked = $locked
-            AlwaysClose = ($cfg.alwaysClose -contains $g.Name); AlwaysKeep = ($cfg.alwaysKeep -contains $g.Name)
+            AlwaysClose = $closeIt; AlwaysKeep = $keepIt
             Relaunch = $(if ($g.Def) { [bool]$g.Def.relaunch } else { $g.HasWindow })
         } -Force
         if ($g.Label -ne $g.Name -and -not $g.Def) { $g.Name = $g.Label }
@@ -582,14 +668,22 @@ function Show-Headroom([bool]$startHidden) {
     Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms, System.Drawing, Microsoft.VisualBasic
 
     $xaml = Get-Content (Join-Path $Here 'Headroom.xaml') -Raw
-    $xaml = ConvertTo-LookXaml $xaml
+    $xaml = ConvertTo-LookXaml (ConvertTo-LangXaml $xaml)
     $win = [Windows.Markup.XamlReader]::Parse($xaml)
     $ui = @{}
-    foreach ($m in [regex]::Matches($xaml, 'x:Name="([^"]+)"')) { $el = $win.FindName($m.Groups[1].Value); if ($el) { $ui[$m.Groups[1].Value] = $el } }
+    foreach ($m in [regex]::Matches($xaml, 'x:Name="([^"]+)"')) { $el = $win.FindName($m.Groups[1].Value); if ($el) { $ui[$m.Groups[1].Value] = $el; if ([Headroom.Lang]::On) { [Headroom.Lang]::Watch($el) } } }
     $ui.Root.Background = $win.Background
 
     $bc = New-Object Windows.Media.BrushConverter
-    function New-Brush([string]$hex) { $b = $bc.ConvertFromString($hex); $b.Freeze(); $b }
+    $brushCache = @{}
+    $script:IsLight = Test-LightWanted
+    # One shared brush per colour, so switching to light mode can recolour everything that is already on screen.
+    function New-Brush([string]$hex) {
+        $k = $hex.ToUpper()
+        if (-not $brushCache.ContainsKey($k)) { $brushCache[$k] = New-Object Windows.Media.SolidColorBrush([Windows.Media.ColorConverter]::ConvertFromString((Get-LookColor $k))) }
+        $brushCache[$k]
+    }
+    function New-FixedBrush([string]$hex) { $fb = $bc.ConvertFromString($hex); $fb.Freeze(); $fb }   # a colour that light mode never changes
     function New-Gradient([string]$a, [string]$b) {
         $g = New-Object Windows.Media.LinearGradientBrush(([Windows.Media.ColorConverter]::ConvertFromString($a)), ([Windows.Media.ColorConverter]::ConvertFromString($b)), 45); $g.Freeze(); $g
     }
@@ -745,7 +839,7 @@ function Show-Headroom([bool]$startHidden) {
             $ui.BtnOptimize.IsEnabled = $sel.Count -gt 0
             if ($sel.Count) {
                 $ui.HeroTitle.Text = 'Free up about ' + (Format-Size $selMB)
-                $ui.HeroSub.Text = "$($sel.Count) apps selected. Anything you might be using stays open unless you say so."
+                $ui.HeroSub.Text = "$(if ($sel.Count -eq 1) { '1 app' } else { "$($sel.Count) apps" }) selected. Anything you might be using stays open unless you say so."
             } else {
                 $ui.HeroTitle.Text = 'Nothing selected'
                 $ui.HeroSub.Text = 'Switch on the apps below that you want closed.'
@@ -774,7 +868,7 @@ function Show-Headroom([bool]$startHidden) {
         foreach ($l in $lists.Values) { $l.Clear() }
         foreach ($a in $scan) {
             $row = New-Object Headroom.AppRow
-            $row.Name = $a.Name; $row.Group = $a.Group; $row.Data = $a
+            $row.Name = $a.Name; $row.Title = Get-AppTitle $a.Name; $row.Group = $a.Group; $row.Data = $a
             $row.Detail = $a.Why
             $chips = New-Object 'System.Collections.Generic.List[Headroom.Chip]'
             if ($a.Mic)            { $chips.Add((New-Chip 'Mic in use' $Gly.Mic $C.Amber)) }
@@ -798,6 +892,7 @@ function Show-Headroom([bool]$startHidden) {
             $ui['Count' + $pair[1]].Text = "$n"
         }
         $st.lastScan = Get-Date
+        Update-AppView
         Update-Hero
     }
 
@@ -822,7 +917,7 @@ function Show-Headroom([bool]$startHidden) {
         $a = $row.Data
         $ui.AskIcon.Source = $row.Icon
         $ui.AskInitial.Text = if ($row.Icon) { '' } else { $row.Initial }
-        $ui.AskTitle.Text = "Close $($row.Name)?"
+        $ui.AskTitle.Text = "Close $($row.Title)?"
         $reasons = New-Object 'System.Collections.Generic.List[Headroom.Chip]'
         if ($a.Mic)           { $reasons.Add((New-Chip 'It''s using your microphone right now - voice call?' $Gly.Mic $C.Amber)) }
         if ($a.AudioNow)      { $reasons.Add((New-Chip 'It''s playing sound right now' $Gly.Sound $C.Sky)) }
@@ -848,8 +943,8 @@ function Show-Headroom([bool]$startHidden) {
                 [void]$lists.ask.Remove($row); $row.Group = 'kept'; $lists.kept.Add($row)
                 $ui.SecKept.Visibility = 'Visible'; $ui.CountKept.Text = "$($lists.kept.Count)"; $ui.CountAsk.Text = "$($lists.ask.Count)"
                 if (-not $lists.ask.Count) { $ui.SecAsk.Visibility = 'Collapsed' }
-                Show-Toast "Got it - $($row.Name) will always stay open" $Gly.Pin
-            } else { Show-Toast "Got it - $($row.Name) will always be closed" $Gly.Check }
+                Show-Toast "Got it - $($row.Title) will always stay open" $Gly.Pin
+            } else { Show-Toast "Got it - $($row.Title) will always be closed" $Gly.Check }
         }
         Update-Hero
     }
@@ -914,6 +1009,7 @@ function Show-Headroom([bool]$startHidden) {
         $msg = "Closed $($res.Count) apps and freed about " + (Format-Size $res.FreedMB)
         if ($res.Failed.Count) { $msg += " ($($res.Failed -join ', ') couldn't fully close)" }
         if ($res.Respawned.Count) { $msg = "Closed $($res.Count) apps, freed about " + (Format-Size $res.FreedMB) + ". $($res.Respawned -join ', ') restarted itself - moved to 'Can't be closed'" }
+        Invoke-Chime 'optimize'
         Show-Toast $msg $Gly.Bolt
         Update-GameCard
     }
@@ -922,6 +1018,7 @@ function Show-Headroom([bool]$startHidden) {
         $win.Dispatcher.Invoke([Action] {}, [Windows.Threading.DispatcherPriority]::Render)
         $res = Invoke-Restore
         Start-QuietWatch $res.Watch $res.Since
+        Invoke-Chime 'restore'
         Show-Toast $(if (-not $res.Reopened) { 'Back to normal' } elseif ($res.Reopened -eq 1) { 'Reopened 1 app quietly in the background' } else { "Reopened $($res.Reopened) apps quietly in the background" }) $Gly.Undo
         Update-AppList
         Update-GameCard
@@ -941,21 +1038,22 @@ function Show-Headroom([bool]$startHidden) {
         $ui.GameChips.Children.Clear()
         if ($st.gameName) {
             $ui.GameName.Text = $st.gameName
-            $ui.GameSub.Text = 'Detected and boosted'
+            $ui.GameSub.Text = if ($script:GameProfile) { 'Using its own rules' } else { 'Detected and boosted' }; $ui.BtnGameRules.Visibility = 'Visible'
             $ui.GameIcon.Source = $st.gameIcon; $ui.GameGlyph.Visibility = if ($st.gameIcon) { 'Collapsed' } else { 'Visible' }
             $ui.GamePulse.Visibility = 'Visible'
             $ui.GameCard.BorderBrush = $C.GaugeOk
-            if ($script:Cfg.boostGames) { [void]$ui.GameChips.Children.Add((New-GameChip 'High priority' $C.Green)) }
-            if ((Get-State).powerPrev -or ((Get-ActivePowerGuid) -eq $HighPerfGuid)) { [void]$ui.GameChips.Children.Add((New-GameChip 'High performance power' $C.Sky)) }
-            if ((Get-State).optimized) { [void]$ui.GameChips.Children.Add((New-GameChip 'Apps optimized' $C.Violet)) }
+            if (Test-GameRule 'boost') { [void]$ui.GameChips.Children.Add((New-GameChip ([Headroom.Lang]::T('High priority')) $C.Green)) }
+            if ((Get-State).powerPrev -or ((Get-ActivePowerGuid) -eq $HighPerfGuid)) { [void]$ui.GameChips.Children.Add((New-GameChip ([Headroom.Lang]::T('High performance power')) $C.Sky)) }
+            if ((Get-State).optimized) { [void]$ui.GameChips.Children.Add((New-GameChip ([Headroom.Lang]::T('Apps optimized')) $C.Violet)) }
         } else {
-            $ui.GameName.Text = 'No game running'
+            $ui.GameName.Text = 'No game running'; $ui.BtnGameRules.Visibility = 'Collapsed'
             $ui.GameSub.Text = if ($script:Cfg.autoDetectGames) { 'Start any game - Headroom spots it and boosts it' } else { 'Add your games in Settings to boost them' }
             $ui.GameIcon.Source = $null; $ui.GameGlyph.Visibility = 'Visible'
             $ui.GamePulse.Visibility = 'Collapsed'
             $ui.GameCard.BorderBrush = New-Brush '#232D46'
         }
         Update-Status
+        try { Sync-Discord; Sync-Glow; Sync-LightMode } catch { Write-ErrorLog $_ }
     }
 
     function Update-Games($procs) {
@@ -965,7 +1063,7 @@ function Show-Headroom([bool]$startHidden) {
             $live[$g.Id] = $true
             if ($st.boosted.ContainsKey($g.Id)) { continue }
             $st.boosted[$g.Id] = $true
-            if ($script:Cfg.boostGames) { try { $g.PriorityClass = 'High' } catch {} }
+            if (Test-GameRule 'boost' (Find-GameProfile (Get-ProcPath $g) $g.ProcessName)) { try { $g.PriorityClass = 'High' } catch {} }
         }
         foreach ($k in @($st.boosted.Keys)) { if (-not $live.ContainsKey($k)) { $st.boosted.Remove($k) } }
         $running = $games.Count -gt 0
@@ -976,20 +1074,24 @@ function Show-Headroom([bool]$startHidden) {
             $desc = ''; try { $desc = $g.MainModule.FileVersionInfo.FileDescription } catch {}
             $st.gameName = if ($title -and $title.Length -le 40) { $title } elseif ($desc) { $desc } else { $g.ProcessName }
             $st.gameIcon = Get-IconSource (Get-ProcPath $g)
+            $st.gamePath = Get-ProcPath $g; $st.gameExe = $g.ProcessName
+            $script:GameProfile = Find-GameProfile $st.gamePath $st.gameExe
             [void](Sync-PowerPlan $true)
             try { Register-GameStart $g; Register-OverlayGame $true } catch { Write-ErrorLog $_ }
-            if ($script:Cfg.autoOptimizeOnGame -and -not (Get-State).optimized) {
+            if ((Test-GameRule 'optimize') -and -not (Get-State).optimized) {
                 Update-AppList
                 $st.suppress = $true
                 foreach ($k in 'ask', 'other', 'kept') { foreach ($r in $lists[$k]) { $r.Selected = $false } }
+                Set-ProfileSelection
                 $st.suppress = $false
                 Invoke-UiOptimize $true
             }
             Update-GameCard
-            Show-Toast "$($st.gameName) detected - boosted" $Gly.Game
+            Invoke-Chime 'game'
+            Show-Toast $(if ($script:GameProfile) { "$($st.gameName) detected - using its own rules" } else { "$($st.gameName) detected - boosted" }) $Gly.Game
         }
         elseif (-not $running -and $script:GameRunning) {
-            $script:GameRunning = $false
+            $script:GameRunning = $false; $script:GameProfile = $null
             $name = $st.gameName; $st.gameName = $null; $st.gameIcon = $null
             [void](Sync-PowerPlan $false)
             try { Register-GameEnd; Register-OverlayGame $false } catch { Write-ErrorLog $_ }
@@ -1143,6 +1245,7 @@ function Show-Headroom([bool]$startHidden) {
 
     # ---------------------------------------------------------- games, cleanup, health, overlay, themes, updates
     . (Join-Path $Here 'Headroom.Features.ps1')
+    . (Join-Path $Here 'Headroom.More.ps1')
 
     # ---------------------------------------------------------- live tick
     $tick = New-Object Windows.Threading.DispatcherTimer
@@ -1327,6 +1430,7 @@ function Show-Headroom([bool]$startHidden) {
         $st.quitting = $true
         try { $script:GameRunning = $false; [void](Sync-PowerPlan $false) } catch {}
         try { Register-GameEnd } catch {}
+        try { if ($script:Discord) { $script:Discord.Close() } } catch {}
         try { if ($script:HotkeyHwnd) { [void][Headroom.Hotkey]::UnregisterHotKey($script:HotkeyHwnd, 0x4852) }; if ($script:OverlayWin) { $script:OverlayWin.Close() } } catch {}
         if ($script:TrayIcon) { $script:TrayIcon.Visible = $false; $script:TrayIcon.Dispose() }
         $script:App.Shutdown()
@@ -1347,11 +1451,11 @@ function Show-Headroom([bool]$startHidden) {
     $script:TrayIcon = New-Object System.Windows.Forms.NotifyIcon
     $script:TrayIcon.Icon = $trayIco; $script:TrayIcon.Text = 'Headroom'; $script:TrayIcon.Visible = $true
     $menu = New-Object System.Windows.Forms.ContextMenuStrip
-    [void]$menu.Items.Add('Open Headroom', $null, { Show-Main })
-    [void]$menu.Items.Add('Optimize now', $null, { try { if (-not $lists.suggest.Count) { Update-AppList }; Invoke-UiOptimize } catch { Write-ErrorLog $_ } })
-    [void]$menu.Items.Add('Restore apps', $null, { try { if ((Get-State).optimized) { Invoke-UiRestore } } catch { Write-ErrorLog $_ } })
+    [void]$menu.Items.Add([Headroom.Lang]::T('Open Headroom'), $null, { Show-Main })
+    [void]$menu.Items.Add([Headroom.Lang]::T('Optimize now'), $null, { try { if (-not $lists.suggest.Count) { Update-AppList }; Invoke-UiOptimize } catch { Write-ErrorLog $_ } })
+    [void]$menu.Items.Add([Headroom.Lang]::T('Restore apps'), $null, { try { if ((Get-State).optimized) { Invoke-UiRestore } } catch { Write-ErrorLog $_ } })
     [void]$menu.Items.Add('-')
-    [void]$menu.Items.Add('Quit', $null, { Exit-Headroom })
+    [void]$menu.Items.Add([Headroom.Lang]::T('Quit'), $null, { Exit-Headroom })
     $script:TrayIcon.ContextMenuStrip = $menu
     $script:TrayIcon.Add_MouseClick({ param($s, $e) if ($e.Button -eq 'Left') { Show-Main } })
     $script:TrayIcon.Add_BalloonTipClicked({ Show-Main })
@@ -1479,7 +1583,7 @@ function Show-Headroom([bool]$startHidden) {
                     122 { Save-Snap 'restore-none'; "none left: button=$($ui.BtnRestore.Visibility) optimized=$((Get-State).optimized)" | Add-Content (Join-Path $env:HEADROOM_SNAPSHOT 'restore.txt') }
                     { $_ -ge 59 -and $_ -le 61 } { }
                     { $_ -ge 22 -and $_ -le 55 } { }
-                    default { $this.Stop(); Exit-Headroom }
+                    default { if (-not (Step-MoreSnap $script:SnapStep)) { $this.Stop(); Exit-Headroom } }
                 }
                 $script:SnapStep++
             } catch { Write-ErrorLog $_; $this.Stop(); Exit-Headroom }

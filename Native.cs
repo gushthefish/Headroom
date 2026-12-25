@@ -194,6 +194,7 @@ namespace Headroom
                 int b = p[0].IndexOf('{');
                 if (b < 0) { ex[p[0]] = p[col]; continue; }
                 var rx = System.Text.RegularExpressions.Regex.Escape(p[0]);
+                rx = System.Text.RegularExpressions.Regex.Replace(rx, @"\\\{(\d)\\\#}", "(?<p$1>\\d[\\d.,\u00A0\u202F]*)");   // {0#} = a number
                 rx = System.Text.RegularExpressions.Regex.Replace(rx, @"\\\{(\d)}", "(?<p$1>.+?)");
                 ps.Add(new Pat { Head = p[0].Substring(0, b), Rx = new System.Text.RegularExpressions.Regex("^" + rx + "$", System.Text.RegularExpressions.RegexOptions.Singleline), Out = p[col] });
             }
@@ -272,7 +273,7 @@ namespace Headroom
     public class RuleRow : Notify
     {
         public string Name { get; set; }
-        public string Why { get; set; }
+        string why; public string Why { get { return Lang.T(why); } set { why = value; } }
         string type;
         public string Type { get { return type; } set { type = value; N("Type"); N("IsSuggest"); N("IsAsk"); N("IsKeep"); } }
         public bool IsSuggest { get { return type == "suggest"; } set { if (value) Type = "suggest"; } }
@@ -510,7 +511,7 @@ namespace Headroom
     public class BloatRow : Notify
     {
         public string Name { get; set; }
-        public string About { get; set; }
+        string about; public string About { get { return Lang.T(about); } set { about = value; } }
         public string Risk { get; set; }
         public string Package { get; set; }
         public string Family { get; set; }

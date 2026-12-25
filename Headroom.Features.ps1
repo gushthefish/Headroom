@@ -1656,6 +1656,10 @@ if (-not $env:HEADROOM_SNAPSHOT) { $restartTimer.Start() }
 # ================================================================== what's new
 # Newest first. Keys are full versions; the card title uses major.minor plus the update's name.
 $Changelog = [ordered]@{
+    '3.1.0' = @{ Name = 'Every Word'; Notes = @(
+        'Tips, the tour, app descriptions and pop-up messages are now in Spanish, Portuguese, French and German too.'
+        'These notes are still in English.'
+    ) }
     '3.0.0' = @{ Name = 'Hello World'; Notes = @(
         'Headroom now speaks Spanish, Portuguese, French and German too. Pick one in Settings > Language.'
         'Tips, the tour and these notes are still in English.'

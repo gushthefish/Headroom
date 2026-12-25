@@ -1682,7 +1682,7 @@
           <Border x:Name="LangCard" Style="{StaticResource Card}" Padding="26,22" Margin="0,0,0,14" Tag="language languages english spanish espanol idioma portuguese portugues french francais langue german deutsch sprache translate">
             <StackPanel>
               <TextBlock Text="Language" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold"/>
-              <TextBlock Text="Tips, the tour and the update notes are still in English." Foreground="{StaticResource Muted}" Margin="0,3,0,16" TextWrapping="Wrap"/>
+              <TextBlock Text="The update notes are still in English." Foreground="{StaticResource Muted}" Margin="0,3,0,16" TextWrapping="Wrap"/>
               <StackPanel Orientation="Horizontal">
                 <Border CornerRadius="10" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1" Padding="3">
                   <StackPanel Orientation="Horizontal">

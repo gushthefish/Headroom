@@ -137,7 +137,8 @@ function Get-FpsTip {
     if ($max - $now -gt 5) { $tip = "Your screen can do $max Hz but it's set to $now. Change it in Windows Settings > System > Display > Advanced display. After that, cap games at $($max - 3) FPS with G-Sync or FreeSync, or $max without." }
     if ($null -eq $grl.gpu) { $grl.gpu = [string](@(Get-CimInstance Win32_VideoController -Property AdapterCompatibility -ErrorAction SilentlyContinue | ForEach-Object { $_.AdapterCompatibility }) -join ' ') }
     $where = if ($grl.gpu -match 'NVIDIA') { 'the NVIDIA app or NVIDIA Control Panel (Max Frame Rate)' } elseif ($grl.gpu -match 'AMD|Advanced Micro') { 'AMD Software (Frame Rate Target Control)' } else { 'your graphics card app' }
-    @('FPS cap', "$tip`n`nLook for a max FPS option in the game's own settings first. If there isn't one, use $where.")
+    $where = [Headroom.Lang]::T("Look for a max FPS option in the game's own settings first. If there isn't one, use $([Headroom.Lang]::T($where)).")
+    @('FPS cap', "$([Headroom.Lang]::T($tip))`n`n$where")
 }
 function Update-RulesApps { $ui.RulesAppsBox.Opacity = if ($ui.Gr_optimize_on.IsChecked -or ($ui.Gr_optimize_def.IsChecked -and $script:Cfg.autoOptimizeOnGame)) { 1 } else { 0.45 } }
 
@@ -165,9 +166,9 @@ function Open-GameRules([string]$title, [string]$path, [string]$exe) {
 function Update-ProfileList {
     $rows = @(foreach ($gp in @($script:Cfg.gameProfiles)) {
         if (-not $gp) { continue }
-        $bits = @(foreach ($k in $GameRuleNames.Keys) { if ($gp.$k -in 'on', 'off') { "$($GameRuleNames[$k]) $($gp.$k)" } })
+        $bits = @(foreach ($k in $GameRuleNames.Keys) { if ($gp.$k -in 'on', 'off') { "$([Headroom.Lang]::T($GameRuleNames[$k])) $([Headroom.Lang]::T($gp.$k))" } })
         $nk = @($gp.keep | Where-Object { $_ }).Count; $nc = @($gp.close | Where-Object { $_ }).Count
-        if ($nk) { $bits += "leaves $nk open" }; if ($nc) { $bits += "closes $nc more" }
+        if ($nk) { $bits += [Headroom.Lang]::T("leaves $nk open") }; if ($nc) { $bits += [Headroom.Lang]::T("closes $nc more") }
         New-Item2 @{ Title = [string]$gp.title; Sub = ($bits -join '  -  '); Data = $gp }
     })
     $ui.ProfileList.ItemsSource = $rows
@@ -889,7 +890,10 @@ function Step-MoreSnap([int]$n) {
         183 { if (($hl.job -or -not $healthCol.Count) -and $script:SnapWait++ -lt 25) { $script:SnapStep--; return $true }; Save-Snap '30-health'; $ui.NavCleanup.IsChecked = $true; $ui.TabJunk.IsChecked = $true; $script:SnapWait = 0 }
         184 { if ($script:SnapWait++ -lt 5) { $script:SnapStep--; return $true }; Save-Snap '30-cleanup'; $ui.NavSettings.IsChecked = $true; $win.UpdateLayout(); $ui.LangCard.BringIntoView(); $ui.Lang_en.IsChecked = $true; Open-GameRules 'Test game' '' 'testgame' }
         185 { Save-Snap '30-rules'; $ui.RulesOverlay.Visibility = 'Collapsed' }
-        186 { Save-Snap '30-lang'; if ([Headroom.Lang]::On) { Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'missed.txt') @([Headroom.Lang]::Missed) -Encoding UTF8 } }
+        186 { Save-Snap '30-lang' ; Start-Tour; Move-Tour 5 }
+        187 { Save-Snap '31-tour'; $ui.TourOverlay.Visibility = 'Collapsed'; $ui.NavDanger.IsChecked = $true; $script:SnapWait = 0 }
+        188 { if ($script:SnapWait++ -lt 8) { $script:SnapStep--; return $true }; Save-Snap '31-danger'; $ui.NavSettings.IsChecked = $true; $win.UpdateLayout(); $ui.RulesList.BringIntoView() }
+        189 { Save-Snap '31-apprules'; if ([Headroom.Lang]::On) { Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'missed.txt') @([Headroom.Lang]::Missed) -Encoding UTF8 } }
         default { return $false }
     }
     $true

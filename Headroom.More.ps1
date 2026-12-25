@@ -393,20 +393,21 @@ $BgShades = @{ little = 0.3; medium = 0.55; lot = 0.78 }
 $bgs = @{ busy = $false; moving = $false; glass = $false; canGlass = ([Environment]::OSVersion.Version.Build -ge 22621) }
 
 # Saves a copy of your picture in Headroom's folder (right way up, not bigger than it needs), so the original can move or go.
-function Import-Background([string]$file) {
+function Import-Picture([string]$file, [string]$to, [double]$max) {
     $fs = [IO.File]::OpenRead($file)
     try {
         $fr = [Windows.Media.Imaging.BitmapFrame]::Create($fs, 'IgnoreColorProfile', 'OnLoad')
         $turn = 0; try { $turn = switch ([int]$fr.Metadata.GetQuery('System.Photo.Orientation')) { 3 { 180 } 6 { 90 } 8 { 270 } default { 0 } } } catch {}
-        $k = [math]::Min(1.0, 2560.0 / [math]::Max($fr.PixelWidth, $fr.PixelHeight))
+        $k = [math]::Min(1.0, $max / [math]::Max($fr.PixelWidth, $fr.PixelHeight))
         $tg = New-Object Windows.Media.TransformGroup
         $tg.Children.Add((New-Object Windows.Media.ScaleTransform($k, $k))); $tg.Children.Add((New-Object Windows.Media.RotateTransform($turn)))
         $enc = New-Object Windows.Media.Imaging.JpegBitmapEncoder; $enc.QualityLevel = 90
         $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create((New-Object Windows.Media.Imaging.TransformedBitmap($fr, $tg))))
         $mem2 = New-Object IO.MemoryStream; $enc.Save($mem2)
-        [IO.File]::WriteAllBytes($BgPath, $mem2.ToArray())
+        [IO.File]::WriteAllBytes($to, $mem2.ToArray())
     } finally { $fs.Close() }
 }
+function Import-Background([string]$file) { Import-Picture $file $BgPath 2560 }
 function Set-GlassWindow([bool]$on) {
     if ($on -eq $bgs.glass) { return }
     $hw = (New-Object Windows.Interop.WindowInteropHelper($win)).EnsureHandle()
@@ -669,7 +670,7 @@ Update-PresetList
 
 # ================================================================== settings backup (2.9)
 # Not in the file: the app list (it holds commands Headroom runs) and things that only make sense on this PC.
-$BackupSkip = 'autoRestarts', 'reopenedDuringGame', 'migratedFromGameMode', 'removedApps', 'lastUpdateCheck', 'skipVersion', 'lastRestartRemind', 'lastSeenVersion', 'tourDone', 'benchScore', 'benchParts', 'benchDate', 'startMenu'
+$BackupSkip = 'myGames', 'autoRestarts', 'reopenedDuringGame', 'migratedFromGameMode', 'removedApps', 'lastUpdateCheck', 'skipVersion', 'lastRestartRemind', 'lastSeenVersion', 'tourDone', 'benchScore', 'benchParts', 'benchDate', 'startMenu'
 $BackupKeys = @($ConfigDefaults.Keys | Where-Object { $BackupSkip -notcontains $_ })
 function Test-BackupValue($v, $like) {
     if ($like -is [bool]) { return $v -is [bool] }
@@ -807,7 +808,8 @@ $playTimer.Add_Tick({ try { Step-PlayTime (Get-Date) } catch { Write-ErrorLog $_
 # --- the Game time view on the Games tab
 function Get-PlayTitle($d) {
     $p = [string]$d.path
-    foreach ($it in $gm.all) { if ($it.Path -and $p.StartsWith($it.Path.ToLower().TrimEnd('\') + '\')) { return [string]$it.Title } }
+    foreach ($it in $gm.all) { if ($it.Own -and $it.Key -eq "`"$p`"") { return [string]$it.Title } }
+    foreach ($it in $gm.all) { if (-not $it.Own -and $it.Path -and $p.StartsWith($it.Path.ToLower().TrimEnd('\') + '\')) { return [string]$it.Title } }
     if ($d.game) { [string]$d.game } else { [IO.Path]::GetFileNameWithoutExtension($p) }
 }
 function Update-GameTime {
@@ -903,7 +905,7 @@ $ui.BtnBreakTest.Add_Click({ try { Show-Break $(if ([int]$script:Cfg.breakEvery)
 
 # --- pick a game for me
 function Select-RandomGame {
-    $hid = @($script:Cfg.hiddenGames); $can = @($gm.all | Where-Object { $_.Key -and $hid -notcontains [string]$_.Title })
+    $hid = @($script:Cfg.hiddenGames); $can = @($gm.all | Where-Object { $_.Key -and $hid -notcontains [string]$_.Real })
     if ($can.Count -gt 1 -and $gt.pick) { $can = @($can | Where-Object { $_.Title -ne $gt.pick.Title }) }
     if (-not $can.Count) { Show-Toast $(if ($gm.job) { 'Still looking for your games. Try again in a second' } else { 'No games to pick from' }) $Gly.Info; return }
     $it = $can | Get-Random; $gt.pick = $it
@@ -915,6 +917,167 @@ $ui.BtnGamePick.Add_Click({ try { Select-RandomGame } catch { Write-ErrorLog $_ 
 $ui.BtnPickAgain.Add_Click({ try { Select-RandomGame } catch { Write-ErrorLog $_ } })
 $ui.BtnPickClose.Add_Click({ $ui.PickOverlay.Visibility = 'Collapsed' })
 $ui.BtnPickPlay.Add_Click({ try { $ui.PickOverlay.Visibility = 'Collapsed'; Start-GameItem $gt.pick } catch { Write-ErrorLog $_ } })
+
+# ================================================================== favorites, your own games, names and covers (3.3 Top Shelf)
+$CoverDir = Join-Path $Here 'covers'
+$shf = @{ item = $null; cover = ''; own = $null; want = '' }   # own = a game being added, want = a favorite to start once the list is ready
+function Get-CoverPath([string]$real) {
+    $md = [Security.Cryptography.MD5]::Create()
+    try { Join-Path $CoverDir ((-join ($md.ComputeHash([Text.Encoding]::UTF8.GetBytes($real.ToLower())) | ForEach-Object { $_.ToString('x2') })) + '.jpg') } finally { $md.Dispose() }
+}
+function Read-Cover([string]$file) {
+    if (-not $file) { return $null }
+    try {
+        $bmp = New-Object Windows.Media.Imaging.BitmapImage; $bmp.BeginInit(); $bmp.CreateOptions = 'IgnoreImageCache'; $bmp.CacheOption = 'OnLoad'; $bmp.DecodePixelWidth = 344
+        $bmp.UriSource = New-Object Uri($file); $bmp.EndInit(); $bmp.Freeze(); $bmp
+    } catch { $null }
+}
+function Get-GameLabel([string]$real) { foreach ($gn in @($script:Cfg.gameNames)) { if ($gn -and $gn.name -eq $real -and $gn.label) { return [string]$gn.label } }; $real }
+# Your name, your cover and the star, on top of what the scan found
+function Set-ShelfLook($it) {
+    $it.Title = Get-GameLabel $it.Real
+    $cv = Get-CoverPath $it.Real
+    $pic = $null; if (Test-Path -LiteralPath $cv) { $pic = Read-Cover $cv }
+    $it.Image = if ($pic) { $pic } else { Read-Cover $it.Cover }
+    $it.Selected = @($script:Cfg.favGames) -contains $it.Real
+}
+function New-OwnItem($g) {
+    $file = [string]$g.exe; $here2 = Test-Path -LiteralPath $file
+    $rec = (Read-History).($file.ToLower()); $last = $null; if ($rec -and $rec.last) { try { $last = [datetime]$rec.last } catch {} }
+    $it = New-Item2 @{ Title = [string]$g.title; Real = [string]$g.title; Own = $true; Badge = 'Added by you'; Bytes = -1; Path = (Split-Path $file -Parent); Key = "`"$file`""; Group = ''; Flag = $true; Number = 0 }
+    $it.Sub = if (-not $here2) { "Can't find the file" } elseif ($last) { ("Played " + (Format-Ago $last).ToLower()) -replace '^Played just now$', 'Playing now' } else { 'Not played yet' }
+    $it.Brush = if (-not $here2) { $C.Rose } elseif ($last) { $C.Teal } else { $C.Faint }
+    $it.Extra = if ($rec -and [int]$rec.minutes -gt 0) { "$(Format-Play ([int]$rec.minutes)) played" } else { [IO.Path]::GetFileName($file) }
+    $it.Data = $last
+    $it
+}
+function Get-OwnItems { foreach ($g in @($script:Cfg.myGames)) { if ($g -and $g.exe -and $g.title) { New-OwnItem $g } } }
+function Get-GameStart($it) {
+    if (-not $it.Key.StartsWith('"')) { return @{ FilePath = $it.Key } }
+    $parts = Split-Command $it.Key; $how = @{ FilePath = $parts[0] }
+    if ($parts[1]) { $how.ArgumentList = $parts[1] }
+    if ($it.Own) { $how.WorkingDirectory = Split-Path $parts[0] -Parent }   # many games look for their files where they start
+    $how
+}
+
+function Set-Favorite([string]$real, [bool]$on) {
+    $left = @($script:Cfg.favGames | Where-Object { $_ -and $_ -ne $real }); if ($on) { $left += $real }
+    $script:Cfg.favGames = [object[]]$left; Save-Config
+    foreach ($it in $gm.all) { if ($it.Real -eq $real) { $it.Selected = $on } }
+    Update-GameView
+}
+function Start-Favorite([string]$real) {
+    $hit = @($gm.all | Where-Object { $_.Real -eq $real })[0]
+    if ($hit) { Start-GameItem $hit; return }
+    if ($gm.all.Count -and -not $gm.job) { Show-Toast "Couldn't find $(Get-GameLabel $real). Is it still installed?" $Gly.Info; return }
+    $shf.want = $real; Start-GamesScan
+}
+function Complete-Shelf { if ($shf.want) { $nm = $shf.want; $shf.want = ''; if ($gm.all.Count) { Start-Favorite $nm } } }
+# Your favorites at the top of the tray menu
+function Update-TrayFavorites($menu) {
+    foreach ($mi in @($menu.Items | Where-Object { $_.Name -like 'fav*' })) { $menu.Items.Remove($mi); $mi.Dispose() }
+    $at = 0
+    foreach ($real in @($script:Cfg.favGames | Where-Object { $_ } | Select-Object -First 8)) {
+        $mi = New-Object System.Windows.Forms.ToolStripMenuItem([Headroom.Lang]::T("Play $(Get-GameLabel $real)").Replace('&', '&&'))
+        $mi.Name = "fav$at"; $mi.Tag = [string]$real
+        $mi.Add_Click({ try { Start-Favorite ([string]$this.Tag) } catch { Write-ErrorLog $_ } })
+        $menu.Items.Insert($at, $mi); $at++
+    }
+    if ($at) { $sepr = New-Object System.Windows.Forms.ToolStripSeparator; $sepr.Name = 'favline'; $menu.Items.Insert($at, $sepr) }
+}
+
+# --- the "change this game" window, also used when adding one
+function Update-ShelfCover {
+    $real = if ($shf.own) { '' } else { $shf.item.Real }
+    $pic = switch ($shf.cover) { '' { if ($shf.item) { $shf.item.Image } } 'none' { Read-Cover $shf.item.Cover } default { Read-Cover $shf.cover } }
+    $ui.ShelfImage.Source = $pic; $ui.ShelfGlyph.Visibility = if ($pic) { 'Collapsed' } else { 'Visible' }
+    $has = ($shf.cover -and $shf.cover -ne 'none') -or (-not $shf.cover -and $real -and (Test-Path -LiteralPath (Get-CoverPath $real)))
+    $ui.BtnShelfNoCover.Visibility = if ($has) { 'Visible' } else { 'Collapsed' }
+}
+function Open-Shelf($it, $own) {
+    $shf.item = $it; $shf.own = $own; $shf.cover = ''
+    $ui.ShelfTitle.Text = if ($own) { 'Add this game' } else { $it.Title }
+    $ui.ShelfSub.Text = if ($own) { [string]$own.exe } elseif ($it.Title -ne $it.Real) { "Really called $($it.Real). Leave the name empty to go back to that." } else { 'Give it a name you like, or pick your own cover.' }
+    $ui.ShelfName.Text = if ($own) { [string]$own.title } else { $it.Title }
+    $ui.BtnShelfRemove.Visibility = if ($it -and $it.Own) { 'Visible' } else { 'Collapsed' }
+    $ui.BtnShelfSave.Content = if ($own) { 'Add' } else { 'Save' }
+    Update-ShelfCover
+    $ui.ShelfOverlay.Visibility = 'Visible'; [void]$ui.ShelfName.Focus(); $ui.ShelfName.SelectAll()
+}
+function Find-OwnProblem([string]$file) {
+    foreach ($g in @($script:Cfg.myGames)) { if ($g -and $g.exe -eq $file) { return "$(Get-GameLabel ([string]$g.title)) is already on your Games tab" } }
+    foreach ($it in $gm.all) { if (-not $it.Own -and $it.Path -and $file.StartsWith($it.Path.TrimEnd('\') + '\', 'OrdinalIgnoreCase')) { return "$($it.Title) is already on your Games tab" } }
+    ''
+}
+function Get-ExeTitle([string]$file) {
+    $nm = ''; try { $vi = [Diagnostics.FileVersionInfo]::GetVersionInfo($file); $nm = if ($vi.ProductName) { $vi.ProductName } else { $vi.FileDescription } } catch {}
+    $nm = ([string]$nm -replace '[\x00-\x1F]', '').Trim()
+    if (-not $nm -or $nm.Length -gt 60) { $nm = [IO.Path]::GetFileNameWithoutExtension($file) }
+    $nm
+}
+function Save-Shelf {
+    $label = ($ui.ShelfName.Text -replace '[\x00-\x1F]', '').Trim()
+    if ($shf.own) {
+        $file = [string]$shf.own.exe
+        if (-not $label) { $label = [string]$shf.own.title }
+        $real = $label; $k = 2; while (@($gm.all | Where-Object { $_.Real -eq $real }).Count -or @($script:Cfg.myGames | Where-Object { $_ -and $_.title -eq $real }).Count) { $real = "$label $k"; $k++ }
+        # so Headroom spots it when it runs, wherever it's installed
+        $exeName = [IO.Path]::GetFileNameWithoutExtension($file)
+        $fresh = @($games | Where-Object { $_ -eq $exeName }).Count -eq 0
+        if ($fresh) { $games.Add($exeName); Save-Games }
+        $script:Cfg.myGames = [object[]](@($script:Cfg.myGames | Where-Object { $_ }) + [pscustomobject]@{ title = $real; exe = $file; listed = $fresh })
+        $label = $real
+    } else {
+        $real = $shf.item.Real
+        $left = @($script:Cfg.gameNames | Where-Object { $_ -and $_.name -ne $real })
+        if ($label -and $label -ne $real) { $left += [pscustomobject]@{ name = $real; label = $label } } else { $label = $real }
+        $script:Cfg.gameNames = [object[]]$left
+    }
+    $cv = Get-CoverPath $real
+    if ($shf.cover -eq 'none') { if (Test-Path -LiteralPath $cv) { Remove-Item -LiteralPath $cv -Force } }
+    elseif ($shf.cover) { [void][IO.Directory]::CreateDirectory($CoverDir); Import-Picture $shf.cover $cv 900 }
+    Save-Config
+    if ($shf.own) { $it = New-OwnItem ([pscustomobject]@{ title = $real; exe = $file }); $gm.all = @($gm.all) + $it } else { $it = $shf.item }
+    Set-ShelfLook $it
+    $ui.ShelfOverlay.Visibility = 'Collapsed'; $ui.GamesLoading.Visibility = if ($gm.job) { 'Visible' } else { 'Collapsed' }
+    Update-GameView
+    Show-Toast $(if ($shf.own) { "Added $label to your games" } else { "Saved $label" }) $Gly.Check
+}
+# Only takes it off the list. The game itself stays on the PC.
+function Remove-OwnGame($it) {
+    $real = $it.Real; $file = (Split-Command $it.Key)[0]
+    $listed = [bool]@($script:Cfg.myGames | Where-Object { $_ -and $_.title -eq $real })[0].listed
+    $script:Cfg.myGames = [object[]]@($script:Cfg.myGames | Where-Object { $_ -and $_.title -ne $real })
+    foreach ($k in 'favGames', 'hiddenGames') { $script:Cfg.$k = [object[]]@($script:Cfg.$k | Where-Object { $_ -and $_ -ne $real }) }
+    $script:Cfg.gameNames = [object[]]@($script:Cfg.gameNames | Where-Object { $_ -and $_.name -ne $real })
+    $cv = Get-CoverPath $real; if (Test-Path -LiteralPath $cv) { Remove-Item -LiteralPath $cv -Force }
+    Save-Config
+    if ($listed) { [void]$games.Remove([IO.Path]::GetFileNameWithoutExtension($file)); Save-Games }
+    $gm.all = @($gm.all | Where-Object { -not ($_.Own -and $_.Real -eq $real) })
+    $ui.ShelfOverlay.Visibility = 'Collapsed'; Update-HiddenGames; Update-GameView
+    Show-Toast "Took $($it.Title) off your Games tab. The game is still on your PC" $Gly.Check
+}
+$ui.BtnGameAdd.Add_Click({
+    try {
+        $dlg = New-Object Microsoft.Win32.OpenFileDialog; $dlg.Filter = 'Programs (*.exe)|*.exe'; $dlg.Title = 'Pick your game'
+        if (-not $dlg.ShowDialog($win)) { return }
+        $why = Find-OwnProblem $dlg.FileName; if ($why) { Show-Toast $why $Gly.Info; return }
+        Open-Shelf $null ([pscustomobject]@{ title = (Get-ExeTitle $dlg.FileName); exe = $dlg.FileName })
+    } catch { Write-ErrorLog $_ }
+})
+$ui.BtnShelfCover.Add_Click({
+    try {
+        $dlg = New-Object Microsoft.Win32.OpenFileDialog; $dlg.Title = 'Pick a picture'; $dlg.Filter = 'Pictures|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff'
+        if (-not $dlg.ShowDialog($win)) { return }
+        if (-not (Read-Cover $dlg.FileName)) { Show-Toast "Couldn't open that picture" $Gly.Warn; return }
+        $shf.cover = $dlg.FileName; Update-ShelfCover
+    } catch { Write-ErrorLog $_ }
+})
+$ui.BtnShelfNoCover.Add_Click({ try { $shf.cover = if ($shf.own) { '' } else { 'none' }; Update-ShelfCover } catch { Write-ErrorLog $_ } })
+$ui.BtnShelfSave.Add_Click({ try { Save-Shelf } catch { Write-ErrorLog $_; Show-Toast "Couldn't save that" $Gly.Warn } })
+$ui.BtnShelfRemove.Add_Click({ try { Remove-OwnGame $shf.item } catch { Write-ErrorLog $_ } })
+$ui.BtnShelfCancel.Add_Click({ $ui.ShelfOverlay.Visibility = 'Collapsed' })
+$ui.ShelfName.Add_KeyDown({ param($s, $e) try { if ($e.Key -eq 'Return') { Save-Shelf } elseif ($e.Key -eq 'Escape') { $ui.ShelfOverlay.Visibility = 'Collapsed' } } catch { Write-ErrorLog $_ } })
 # ================================================================== snapshot steps for these features (test only)
 function Write-SnapLine([string]$text) { Add-Content (Join-Path $env:HEADROOM_SNAPSHOT 'more.txt') $text }
 function Step-MoreSnap([int]$n) {
@@ -1107,6 +1270,52 @@ function Step-MoreSnap([int]$n) {
         194 { Save-Snap '32-pick'; $ui.PickOverlay.Visibility = 'Collapsed' }
         195 { Save-Snap '32-library'; Clear-PlayDays; Write-SnapLine "cleared: $((Get-PlayDays).Count) file=$((Get-Content $PlayDaysPath -Raw).Trim())"; $gt.days = $null; Write-SnapLine "after reload: $((Get-PlayDays).Count)"; $ui.NavSettings.IsChecked = $true; $win.UpdateLayout(); $ui.BreakCard.BringIntoView() }
         196 { Save-Snap '32-breakcard'; if ([Headroom.Lang]::On) { Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'missed.txt') @([Headroom.Lang]::Missed) -Encoding UTF8 } }
+        200 { $ui.NavGames.IsChecked = $true; $script:SnapWait = 0 }
+        201 {
+            if (($gm.job -or -not $gm.all.Count) -and $script:SnapWait++ -lt 60) { $script:SnapStep--; return $true }
+            $gi = @($gm.all | Where-Object { $_.Image })[0]; $script:SnapGame = $gi; $script:SnapN = $gm.all.Count; $script:SnapReal = $gi.Real
+            Set-Favorite $gi.Real $true; $g2 = @($gm.all | Where-Object { $_.Image -and $_.Real -ne $gi.Real })[0]; $script:SnapG2 = $g2.Real; Set-Favorite $g2.Real $true
+            Write-SnapLine "fav: groups=$(@($gameCol | ForEach-Object { "$($_.Title):$(@($_.Data).Count)" }) -join ' | ') all=$($gm.all.Count) shown=$((@($gameCol | ForEach-Object { @($_.Data).Count }) | Measure-Object -Sum).Sum)"
+            Open-Shelf $gi $null; $ui.ShelfName.Text = 'My best game'
+            $px = Join-Path $env:HEADROOM_SNAPSHOT 'pic.png'; $bm = New-Object System.Drawing.Bitmap(600, 900); $gg = [System.Drawing.Graphics]::FromImage($bm); $gg.Clear([System.Drawing.Color]::OrangeRed); $gg.FillEllipse([System.Drawing.Brushes]::Gold, 100, 250, 400, 400); $bm.Save($px); $gg.Dispose(); $bm.Dispose()
+            $shf.cover = $px; Update-ShelfCover
+        }
+        202 { Save-Snap '33-edit'; Save-Shelf; Write-SnapLine "renamed=$($script:SnapGame.Title) real kept=$($script:SnapGame.Real -eq $script:SnapReal) cover file=$(Test-Path (Get-CoverPath $script:SnapReal)) saved=$(@((Get-Content $ConfigPath -Raw | ConvertFrom-Json).gameNames)[0].label)" }
+        203 {
+            Save-Snap '33-favs'
+            $ownDir = Join-Path $env:HEADROOM_SNAPSHOT 'My Games & Co'; [void][IO.Directory]::CreateDirectory($ownDir); $script:SnapExe = Join-Path $ownDir 'cool game.exe'; Copy-Item "$env:WINDIR\System32\whoami.exe" $script:SnapExe
+            Write-SnapLine "problem new='$(Find-OwnProblem $script:SnapExe)' inside='$(Find-OwnProblem (@($gm.all | Where-Object { $_.Path })[1].Path + '\x\y.exe'))' title=$(Get-ExeTitle $script:SnapExe)"
+            Open-Shelf $null ([pscustomobject]@{ title = 'Cool Game'; exe = $script:SnapExe })
+        }
+        204 {
+            Save-Snap '33-add'; Save-Shelf
+            $own = @($gm.all | Where-Object { $_.Own })[0]; $how = Get-GameStart $own
+            Write-SnapLine "own: count=$($gm.all.Count - $script:SnapN) (want 1) detected=$(@($script:Cfg.games) -contains 'cool game') again='$(Find-OwnProblem $script:SnapExe)' start=$([IO.Path]::GetFileName($how.FilePath)) dir ok=$($how.WorkingDirectory -eq (Split-Path $script:SnapExe)) args=$($how.ContainsKey('ArgumentList'))"
+            $steam = @($gm.all | Where-Object { $_.Key -like 'steam*' })[0]; if ($steam) { Write-SnapLine "steam start=$((Get-GameStart $steam).FilePath -like 'steam:*')" }
+            Add-PlayTime $script:SnapExe.ToLower() 'whoami' 30 (Get-Date); Write-SnapLine "play title=$(Get-PlayTitle ([pscustomobject]@{ path = $script:SnapExe.ToLower(); game = 'whoami' })) (want Cool Game)"
+            Set-Favorite 'Cool Game' $true
+            $tm = New-Object System.Windows.Forms.ContextMenuStrip; [void]$tm.Items.Add('Quit'); Update-TrayFavorites $tm; Update-TrayFavorites $tm; Write-SnapLine "tray=$(@($tm.Items | ForEach-Object { if ($_.Text) { $_.Text } else { '--' } }) -join ' | ')"; $tm.Dispose()
+            Set-GameHidden $script:SnapReal $true; Write-SnapLine "hide renamed: shown=$((@($gameCol | ForEach-Object { @($_.Data).Count }) | Measure-Object -Sum).Sum) (want $($gm.all.Count - 1))"; Set-GameHidden $script:SnapReal $false
+            Write-SnapLine "backup leaves out own games=$($BackupKeys -notcontains 'myGames')"
+            $gm.all = @(); Start-GamesScan; $script:SnapWait = 0
+        }
+        205 {
+            if ($gm.job -and $script:SnapWait++ -lt 60) { $script:SnapStep--; return $true }
+            Save-Snap '33-rescan'; $gi = @($gm.all | Where-Object { $_.Real -eq $script:SnapReal })[0]
+            Write-SnapLine "after rescan: title=$($gi.Title) fav=$($gi.Selected) own=$(@($gm.all | Where-Object { $_.Own }).Count) total=$($gm.all.Count) (want $($script:SnapN + 1)) first=$($gameCol[0].Title):$(@($gameCol[0].Data).Count)"
+            Open-Shelf (@($gm.all | Where-Object { $_.Own })[0]) $null
+        }
+        206 {
+            Save-Snap '33-own'; Remove-OwnGame $shf.item
+            Write-SnapLine "removed: own=$(@($script:Cfg.myGames).Count) detected=$(@($script:Cfg.games) -contains 'cool game') file still there=$(Test-Path -LiteralPath $script:SnapExe) favs=$(@($script:Cfg.favGames).Count) (want 2)"
+            $gi = @($gm.all | Where-Object { $_.Real -eq $script:SnapReal })[0]; Open-Shelf $gi $null; $ui.ShelfName.Text = ''; $shf.cover = 'none'; Save-Shelf
+            Write-SnapLine "undone: title back=$($gi.Title -eq $gi.Real) cover gone=$(-not (Test-Path (Get-CoverPath $gi.Real))) image back=$([bool]$gi.Image) names=$(@($script:Cfg.gameNames).Count)"
+            # a game you had already listed in Settings yourself stays listed
+            $games.Add('cool game'); Save-Games; Open-Shelf $null ([pscustomobject]@{ title = 'Cool Game'; exe = $script:SnapExe }); Save-Shelf; Remove-OwnGame (@($gm.all | Where-Object { $_.Own })[0]); Write-SnapLine "own listing kept=$(@($script:Cfg.games) -contains 'cool game')"
+            Set-Favorite $script:SnapReal $false; Set-Favorite $script:SnapG2 $false; Write-SnapLine "no favs: first=$($gameCol[0].Title)"
+            Start-Favorite 'Not a real game'
+        }
+        207 { Save-Snap '33-notfound'; if ([Headroom.Lang]::On) { Set-Content (Join-Path $env:HEADROOM_SNAPSHOT 'missed.txt') @([Headroom.Lang]::Missed) -Encoding UTF8 } }
         default { return $false }
     }
     $true

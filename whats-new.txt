@@ -1,8 +1,5 @@
-# Headroom 3.2 keeps track of your game time
-- **Game time.** The Games tab has a new view next to your games. It shows how long you played each day, for the last 7 or 30 days, and which games got the most of it. It starts counting once you have this version, and it all stays on your PC.
-- **Break reminders.** Pick every 1, 2 or 3 hours in Settings and a small message pops up over your game, then goes away by itself. It's off until you turn it on.
-- **Pick for me.** Can't decide what to play? Press the button on the Games tab and Headroom picks one of your games.
-
-# Small stuff
-- When you close a game, Headroom tells you how long you played.
-- Play time gets saved while you're still playing, so a crash or power cut only loses a few minutes. Time your PC spends asleep doesn't count.
+# Headroom 3.3 puts your favorites on top
+- **Favorites.** Point at a game and click the star. Your favorites get their own row at the top of the Games tab.
+- **Play from the tray.** Right-click the Headroom icon next to the clock and your favorites are right there, so you can start one without opening Headroom.
+- **Add your own games.** If Headroom missed one, press Add on the Games tab and pick its .exe. It gets boosted and counted like the rest.
+- **New names and covers.** Point at a game and click the pencil to rename it or give it your own picture. You can always go back to the normal name and cover.

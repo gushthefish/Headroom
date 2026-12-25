@@ -8,6 +8,7 @@ headroom-state.json
 headroom-errors.log
 play-history.json
 play-days.json
+covers/
 health-history.json
 update/
 *.old

@@ -466,6 +466,8 @@
             </Border>
             <Button x:Name="hideb" Style="{StaticResource Mini}" Tag="{Binding}" CommandParameter="hide" Content="&#xED1A;" ToolTip="Hide from this list" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0" Opacity="0"/>
             <Button x:Name="ruleb" Style="{StaticResource Mini}" Tag="{Binding}" CommandParameter="rules" Content="&#xE9E9;" ToolTip="Rules for this game" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,44,6,0" Opacity="0"/>
+            <Button x:Name="editb" Style="{StaticResource Mini}" Tag="{Binding}" CommandParameter="edit" Content="&#xE70F;" ToolTip="Change the name or cover" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,82,6,0" Opacity="0"/>
+            <Button x:Name="starb" Style="{StaticResource Mini}" Tag="{Binding}" CommandParameter="star" Content="&#xE734;" ToolTip="Favorite" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,36,0,0" Opacity="0"/>
             <StackPanel x:Name="acts" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,10" Opacity="0">
               <Button Style="{StaticResource Mini}" Tag="{Binding}" CommandParameter="play" Content="&#xE768;" ToolTip="Play" Margin="0,0,6,0"/>
               <Button Style="{StaticResource Mini}" Tag="{Binding}" CommandParameter="folder" Content="&#xE838;" ToolTip="Open install folder" Margin="0,0,6,0"/>
@@ -487,8 +489,15 @@
           <Setter TargetName="acts" Property="Opacity" Value="1"/>
           <Setter TargetName="hideb" Property="Opacity" Value="1"/>
           <Setter TargetName="ruleb" Property="Opacity" Value="1"/>
+          <Setter TargetName="editb" Property="Opacity" Value="1"/>
+          <Setter TargetName="starb" Property="Opacity" Value="1"/>
           <Setter TargetName="card" Property="BorderBrush" Value="#3A4870"/>
         </Trigger>
+        <DataTrigger Binding="{Binding Selected}" Value="True">
+          <Setter TargetName="starb" Property="Opacity" Value="1"/>
+          <Setter TargetName="starb" Property="Content" Value="&#xE735;"/>
+          <Setter TargetName="starb" Property="Foreground" Value="#FBBF24"/>
+        </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
 
@@ -1855,6 +1864,7 @@
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="BtnGamesHidden" Style="{StaticResource Link}" Content="" VerticalAlignment="Center" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="See or bring back the games you hid"/>
                 <TextBox x:Name="GameSearch" Width="160" ToolTip="Search your games"/>
+                <Button x:Name="BtnGameAdd" Style="{StaticResource Ghost}" Padding="12,7" Margin="8,0,0,0" Content="Add" ToolTip="Add a game Headroom didn't find"/>
                 <Button x:Name="BtnGamePick" Style="{StaticResource Ghost}" Padding="12,7" Margin="8,0,0,0" Content="Pick for me" ToolTip="Can't decide? Headroom picks one of your games"/>
                 <Button x:Name="BtnGamesScan" Style="{StaticResource Ghost}" Padding="12,7" Margin="8,0,0,0">
                   <StackPanel Orientation="Horizontal">
@@ -1877,7 +1887,7 @@
                             <ColumnDefinition Width="Auto"/>
                           </Grid.ColumnDefinitions>
                           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="&#xEDA2;" FontFamily="{StaticResource Icons}" FontSize="15" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" FontSize="15" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
                             <TextBlock Text="{Binding Title}" FontFamily="{StaticResource Display}" FontSize="15" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center"/>
                             <TextBlock Text="{Binding Sub}" Foreground="{StaticResource Muted}" FontSize="12" Margin="12,1,0,0" VerticalAlignment="Center"/>
                           </StackPanel>
@@ -2326,6 +2336,42 @@
         <TextBlock x:Name="ToastText" Text="" Margin="11,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
       </StackPanel>
     </Border>
+
+    <!-- name and cover of a game, or a game you add yourself (3.3) -->
+    <Grid x:Name="ShelfOverlay" Background="#B8050811" Visibility="Collapsed">
+      <Border Width="540" Style="{StaticResource Card}" Background="#F2141A2B" Padding="30,26" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border.Effect><DropShadowEffect BlurRadius="50" ShadowDepth="10" Opacity="0.55" Color="Black"/></Border.Effect>
+        <StackPanel>
+          <TextBlock x:Name="ShelfTitle" FontFamily="{StaticResource Display}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="ShelfSub" Foreground="{StaticResource Muted}" Margin="0,4,0,18" TextWrapping="Wrap"/>
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Width="120" Height="158" CornerRadius="10" Background="#121A2B" BorderBrush="#232D46" BorderThickness="1">
+              <Grid>
+                <TextBlock x:Name="ShelfGlyph" Text="&#xE7FC;" FontFamily="{StaticResource Icons}" FontSize="40" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Image x:Name="ShelfImage" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+              </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="22,0,0,0">
+              <TextBlock Text="Name" FontWeight="SemiBold" Margin="0,0,0,7"/>
+              <TextBox x:Name="ShelfName" MaxLength="60"/>
+              <TextBlock Text="Cover" FontWeight="SemiBold" Margin="0,18,0,8"/>
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="BtnShelfCover" Style="{StaticResource Ghost}" Content="Pick a picture" Padding="14,7"/>
+                <Button x:Name="BtnShelfNoCover" Style="{StaticResource Link}" Content="Normal cover" Margin="14,0,0,0" VerticalAlignment="Center"/>
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+          <Grid Margin="0,24,0,0">
+            <Button x:Name="BtnShelfRemove" Style="{StaticResource Link}" Content="Take off this list" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button x:Name="BtnShelfCancel" Style="{StaticResource Ghost}" Content="Cancel"/>
+              <Button x:Name="BtnShelfSave" Style="{StaticResource Accentish}" Content="Save" Padding="28,9" Margin="10,0,0,0"/>
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Grid>
 
     <!-- pick a game for me (3.2) -->
     <Grid x:Name="PickOverlay" Background="#B8050811" Visibility="Collapsed">

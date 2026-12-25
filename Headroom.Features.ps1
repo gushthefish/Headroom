@@ -497,9 +497,9 @@ $gm = @{ job = $null; all = @() }
 function Update-GameView {
     $q = $ui.GameSearch.Text.Trim()
     $hidSet = @{}; foreach ($h in @($script:Cfg.hiddenGames)) { if ($h) { $hidSet[[string]$h] = $true } }
-    $shown = @($gm.all | Where-Object { -not $hidSet.ContainsKey([string]$_.Title) })
+    $shown = @($gm.all | Where-Object { -not $hidSet.ContainsKey([string]$_.Real) })
     Update-GameStats $shown
-    $list = @($shown | Where-Object { -not $q -or $_.Title -like "*$q*" })
+    $list = @($shown | Where-Object { -not $q -or $_.Title -like "*$q*" -or $_.Real -like "*$q*" })
     $never = [datetime]'1900-01-01'
     $list = if ($ui.SortRecent.IsChecked) { $list | Sort-Object { if ($_.Data) { $_.Data } else { $never } } -Descending }
             elseif ($ui.SortSize.IsChecked) { $list | Sort-Object Bytes -Descending }
@@ -510,16 +510,18 @@ function Update-GameView {
     foreach ($it in $list) {
         $root = ''
         if ($it.Path -match '^([A-Za-z]):') { $root = $Matches[1].ToUpper() + ':' }
+        if ($it.Selected) { $root = '*' }   # favorites come first
         if (-not $byDisk.ContainsKey($root)) { $byDisk[$root] = New-Object System.Collections.ArrayList }
         [void]$byDisk[$root].Add($it)
     }
     $gameCol.Clear()
-    foreach ($root in @($byDisk.Keys | Sort-Object { if ($_) { $_ } else { '~' } })) {
+    foreach ($root in @($byDisk.Keys | Sort-Object { if ($_ -eq '*') { ' ' } elseif ($_) { $_ } else { '~' } })) {
         $games = $byDisk[$root].ToArray()
         $sum = 0L; foreach ($it in $games) { if ($it.Bytes -gt 0) { $sum += $it.Bytes } }
         $word = if ($games.Count -eq 1) { '1 game' } else { "$($games.Count) games" }
-        $head = New-Item2 @{ Title = 'Other'; Sub = "$word  -  $(Format-Bytes $sum)"; Number = 0; Brush = $C.GaugeOk; Flag = $false }
-        if ($root) {
+        $head = New-Item2 @{ Title = 'Other'; Sub = "$word  -  $(Format-Bytes $sum)"; Number = 0; Brush = $C.GaugeOk; Flag = $false; Glyph = [string][char]0xEDA2 }
+        if ($root -eq '*') { $head.Title = [Headroom.Lang]::T('Favorites'); $head.Glyph = [string][char]0xE735; $head.Sub = $word }
+        elseif ($root) {
             $head.Title = $root
             $dInfo = $null; try { $dInfo = New-Object IO.DriveInfo ($root + '\'); if (-not $dInfo.IsReady) { $dInfo = $null } } catch { $dInfo = $null }
             if ($dInfo -and $dInfo.TotalSize -gt 0) {
@@ -557,17 +559,18 @@ function Complete-GamesScan($found) {
         $total += [long]$o.Bytes
         $extra = Format-Bytes $o.Bytes
         if ($o.Minutes -ge 60) { $extra += "  -  $([math]::Round($o.Minutes / 60)) h played" } elseif ($o.Minutes -gt 0) { $extra += "  -  $($o.Minutes) min played" }
-        $img = $null
-        if ($o.Cover) { try { $bmp = New-Object Windows.Media.Imaging.BitmapImage; $bmp.BeginInit(); $bmp.UriSource = New-Object Uri($o.Cover); $bmp.DecodePixelWidth = 344; $bmp.CacheOption = 'OnLoad'; $bmp.EndInit(); $bmp.Freeze(); $img = $bmp } catch {} }
-        $it = New-Item2 @{ Title = $o.Name; Sub = $sub; Extra = $extra; Badge = $o.Source; Brush = $brush; Image = $img; Path = $o.Path; Bytes = [long]$o.Bytes; Key = [string]$o.Launch; Group = [string]$o.Uninstall; Flag = [bool]$o.Tracked }
+        $it = New-Item2 @{ Title = $o.Name; Sub = $sub; Extra = $extra; Badge = $o.Source; Brush = $brush; Path = $o.Path; Bytes = [long]$o.Bytes; Key = [string]$o.Launch; Group = [string]$o.Uninstall; Flag = [bool]$o.Tracked; Real = $o.Name; Cover = [string]$o.Cover }
         $it.Data = $o.Last
         $it.Number = if ($isStale) { 1 } else { 0 }
         [void]$items.Add($it)
     }
+    foreach ($it in @(Get-OwnItems)) { [void]$items.Add($it) }
+    foreach ($it in $items) { Set-ShelfLook $it }
     $gm.all = $items.ToArray()
     $ui.GamesLoading.Visibility = if ($items.Count) { 'Collapsed' } else { 'Visible' }
     if (-not $items.Count) { $ui.GamesLoading.Text = "No installed games found." }
     Update-GameView
+    Complete-Shelf
 }
 
 # counts at the top of the Games tab (hidden games don't count)
@@ -592,7 +595,11 @@ $gmTimer.Add_Tick({
 
 function Start-GameItem($it) {
     if (-not $it.Key) { Show-Toast "Open $($it.Title) from its launcher" $Gly.Info; return }
-    if ($it.Key.StartsWith('"')) { $parts = Split-Command $it.Key; Start-Process -FilePath $parts[0] -ArgumentList $parts[1] } else { Open-Thing $it.Key }
+    if ($it.Key.StartsWith('"')) {
+        $how = Get-GameStart $it
+        if ($it.Own -and -not (Test-Path -LiteralPath $how.FilePath)) { Show-Toast "Can't find the file for $($it.Title). Did it move?" $Gly.Warn; return }
+        Start-Process @how
+    } else { Open-Thing $it.Key }
     Show-Toast "Starting $($it.Title)..." $Gly.Game
 }
 $ui.GamesGrid.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] {
@@ -603,9 +610,12 @@ $ui.GamesGrid.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [
         switch ([string]$b.CommandParameter) {
             'play' { Start-GameItem $it }
             'folder' { Open-Thing $it.Path }
-            'rules' { Open-GameRules $it.Title $it.Path '' }
-            'hide' { Set-GameHidden $it.Title $true; Show-Toast "Hid $($it.Title). Settings > Games tab brings it back" $Gly.Check }
+            'rules' { if ($it.Own) { Open-GameRules $it.Title '' ([IO.Path]::GetFileNameWithoutExtension((Split-Command $it.Key)[0])) } else { Open-GameRules $it.Title $it.Path '' } }
+            'star' { Set-Favorite $it.Real (-not $it.Selected) }
+            'edit' { Open-Shelf $it $null }
+            'hide' { Set-GameHidden $it.Real $true; Show-Toast "Hid $($it.Title). Settings > Games tab brings it back" $Gly.Check }
             'uninstall' {
+                if ($it.Own) { Remove-OwnGame $it; return }
                 Open-Thing $it.Group
                 if ($it.Group -like 'ms-settings*') { Show-Toast "Find $($it.Title) in the list to uninstall it" $Gly.Info }
             }
@@ -1657,6 +1667,12 @@ if (-not $env:HEADROOM_SNAPSHOT) { $restartTimer.Start() }
 # ================================================================== what's new
 # Newest first. Keys are full versions; the card title uses major.minor plus the update's name.
 $Changelog = [ordered]@{
+    '3.3.0' = @{ Name = 'Top Shelf'; Notes = @(
+        'Favorites. Point at a game and click the star. Favorites sit at the top of the Games tab.'
+        'Start your favorites from the tray icon next to the clock. Right-click it.'
+        'Add your own games. If Headroom missed one, press Add on the Games tab and pick its .exe.'
+        'Rename games and give them your own cover. Point at a game and click the pencil.'
+    ) }
     '3.2.0' = @{ Name = 'Game Time'; Notes = @(
         'Game time. A new view on the Games tab that shows how long you played each day and which games got the most time.'
         'Break reminders. Pick 1, 2 or 3 hours in Settings and Headroom shows a small message on top of your game.'

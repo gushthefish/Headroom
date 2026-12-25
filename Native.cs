@@ -322,6 +322,9 @@ namespace Headroom
         public string Key { get; set; }
         public string Path { get; set; }
         public string Group { get; set; }
+        public string Real { get; set; }    // the game's own name, also after you rename it
+        public string Cover { get; set; }   // the launcher's cover picture
+        public bool Own { get; set; }       // a game you added yourself
         public long Bytes { get; set; }
         public object Data { get; set; }
     }

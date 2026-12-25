@@ -55,6 +55,7 @@ $ConfigDefaults = [ordered]@{
     bgMode = 'still'; bgDim = 'medium'
     lightMode = 'dark'; myPresets = @()
     language = 'en'; breakEvery = 0
+    favGames = @(); myGames = @(); gameNames = @()
 }
 
 # ================================================================== danger zone (bloatware)
@@ -1456,6 +1457,7 @@ function Show-Headroom([bool]$startHidden) {
     [void]$menu.Items.Add([Headroom.Lang]::T('Restore apps'), $null, { try { if ((Get-State).optimized) { Invoke-UiRestore } } catch { Write-ErrorLog $_ } })
     [void]$menu.Items.Add('-')
     [void]$menu.Items.Add([Headroom.Lang]::T('Quit'), $null, { Exit-Headroom })
+    $menu.Add_Opening({ try { Update-TrayFavorites $menu } catch { Write-ErrorLog $_ } })
     $script:TrayIcon.ContextMenuStrip = $menu
     $script:TrayIcon.Add_MouseClick({ param($s, $e) if ($e.Button -eq 'Left') { Show-Main } })
     $script:TrayIcon.Add_BalloonTipClicked({ Show-Main })

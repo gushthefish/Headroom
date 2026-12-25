@@ -864,3 +864,27 @@ Good time for a quick break. Stretch, get some water.	Buen momento para una paus
 {0}  -  {1#} min played	{0}  -  {1} min jugados	{0}  -  {1} min jogados	{0}  -  {1} min de jeu	{0}  -  {1} min gespielt
 {0#} games  -  {1}	{0} juegos  -  {1}	{0} jogos  -  {1}	{0} jeux  -  {1}	{0} Spiele  -  {1}
 Played {0#} yr {1#} mo ago	Jugado hace {0} a {1} m	Jogado há {0} a {1} m	Joué il y a {0} an(s) {1} mois	Vor {0} J. {1} Mon.
+Favorites	Favoritos	Favoritos	Favoris	Favoriten
+Favorite	Favorito	Favorito	Favori	Favorit
+Add a game Headroom didn't find	Añade un juego que Headroom no encontró	Adicione um jogo que o Headroom não achou	Ajoute un jeu que Headroom n'a pas trouvé	Füge ein Spiel hinzu, das Headroom nicht gefunden hat
+Change the name or cover	Cambiar el nombre o la portada	Mudar o nome ou a capa	Changer le nom ou la jaquette	Name oder Cover ändern
+Give it a name you like, or pick your own cover.	Ponle el nombre que quieras o elige tu propia portada.	Dê o nome que quiser ou escolha sua própria capa.	Donne-lui le nom que tu veux, ou choisis ta propre jaquette.	Gib ihm einen Namen, der dir gefällt, oder nimm ein eigenes Cover.
+Add this game	Añadir este juego	Adicionar este jogo	Ajouter ce jeu	Dieses Spiel hinzufügen
+Added {0} to your games	{0} añadido a tus juegos	{0} adicionado aos seus jogos	{0} ajouté à tes jeux	{0} zu deinen Spielen hinzugefügt
+Play {0}	Jugar a {0}	Jogar {0}	Jouer à {0}	{0} spielen
+Added by you	Añadido por ti	Adicionado por você	Ajouté par toi	Von dir
+Not played yet	Aún sin jugar	Ainda não jogado	Pas encore joué	Noch nicht gespielt
+Can't find the file	No se encuentra el archivo	Arquivo não encontrado	Fichier introuvable	Datei nicht gefunden
+Can't find the file for {0}. Did it move?	No se encuentra el archivo de {0}. ¿Lo moviste?	Não achei o arquivo de {0}. Ele mudou de lugar?	Fichier de {0} introuvable. Il a été déplacé ?	Datei von {0} nicht gefunden. Wurde sie verschoben?
+Took {0} off your Games tab. The game is still on your PC	{0} ya no está en Juegos. Sigue en tu PC	{0} saiu da aba Jogos. Ele continua no seu PC	{0} n'est plus dans Jeux. Il est toujours sur ton PC	{0} ist nicht mehr unter Spiele. Es ist noch auf deinem PC
+Couldn't find {0}. Is it still installed?	No se encontró {0}. ¿Sigue instalado?	Não achei {0}. Ainda está instalado?	{0} est introuvable. Il est toujours installé ?	{0} nicht gefunden. Ist es noch installiert?
+{0} is already on your Games tab	{0} ya está en Juegos	{0} já está na aba Jogos	{0} est déjà dans Jeux	{0} ist schon unter Spiele
+Cover	Portada	Capa	Jaquette	Cover
+Normal cover	Portada normal	Capa normal	Jaquette normale	Normales Cover
+Take off this list	Quitar de la lista	Tirar da lista	Retirer de la liste	Von der Liste nehmen
+Couldn't save that	No se pudo guardar	Não deu para salvar	Impossible d'enregistrer	Speichern hat nicht geklappt
+{0} min played	{0} min jugados	{0} min jogados	{0} min de jeu	{0} min gespielt
+{0} h played	{0} h jugadas	{0} h jogadas	{0} h de jeu	{0} h gespielt
+{0#} games	{0} juegos	{0} jogos	{0} jeux	{0} Spiele
+1 game	1 juego	1 jogo	1 jeu	1 Spiel
+1 game  -  {0}	1 juego  -  {0}	1 jogo  -  {0}	1 jeu  -  {0}	1 Spiel  -  {0}
